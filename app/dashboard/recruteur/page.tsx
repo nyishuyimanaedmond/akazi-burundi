@@ -1,0 +1,482 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "../../../utils/supabase/client";
+
+type ProfileData = {
+  id: string;
+  full_name: string;
+  role: string;
+  phone: string | null;
+  city: string | null;
+};
+
+type OffreEmploi = {
+  id: string;
+  recruteur_id: string;
+  titre: string;
+  entreprise: string;
+  ville: string;
+  description: string;
+  created_at?: string;
+};
+
+type CandidatureRow = {
+  id: string;
+  offre_id: string;
+  candidat_id: string;
+  lettre_motivation?: string | null;
+  statut: string;
+  created_at?: string;
+  profiles?: {
+    full_name: string | null;
+    phone: string | null;
+    city: string | null;
+  } | null;
+};
+
+export default function RecruteurDashboardPage() {
+  const router = useRouter();
+  const supabase = createClient();
+
+  const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [offres, setOffres] = useState<OffreEmploi[]>([]);
+  const [candidatures, setCandidatures] = useState<CandidatureRow[]>([]);
+  const [titre, setTitre] = useState("");
+  const [entreprise, setEntreprise] = useState("");
+  const [ville, setVille] = useState("Bujumbura");
+  const [description, setDescription] = useState("");
+  const [statusMsg, setStatusMsg] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [deletingOffreId, setDeletingOffreId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  async function loadRecruteurData(userId: string) {
+    const { data: offresData, error: offresError } = await supabase
+      .from("offres_emploi")
+      .select("id, recruteur_id, titre, entreprise, ville, description, created_at")
+      .eq("recruteur_id", userId)
+      .order("created_at", { ascending: false });
+
+    const listOffres = !offresError && offresData ? offresData : [];
+    setOffres(listOffres);
+
+    if (listOffres.length === 0) {
+      setCandidatures([]);
+      return;
+    }
+
+    const offreIds = listOffres.map((o) => o.id);
+
+    const { data: candData, error: candError } = await supabase
+      .from("candidatures")
+      .select(
+        `
+        id,
+        offre_id,
+        candidat_id,
+        lettre_motivation,
+        statut,
+        created_at,
+        profiles:candidat_id (
+          full_name,
+          phone,
+          city
+        )
+      `
+      )
+      .in("offre_id", offreIds)
+      .order("created_at", { ascending: false });
+
+    if (!candError && candData) {
+      setCandidatures(candData as unknown as CandidatureRow[]);
+    }
+  }
+
+  useEffect(() => {
+    async function initPage() {
+      setLoading(true);
+      setStatusMsg("");
+
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        router.push("/connexion");
+        return;
+      }
+
+      const { data: profileData, error: profileError } = await supabase
+        .from("profiles")
+        .select("id, full_name, role, phone, city")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (profileError || !profileData) {
+        setStatusMsg(
+          "Erreur lors du chargement du profil : " +
+            (profileError?.message ?? "Profil introuvable.")
+        );
+        setLoading(false);
+        return;
+      }
+
+      setProfile(profileData);
+      if (profileData.city) {
+        setVille(profileData.city);
+      }
+
+      await loadRecruteurData(user.id);
+      setLoading(false);
+    }
+
+    initPage();
+  }, [router, supabase]);
+
+  async function handleCreerOffre(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!profile) return;
+
+    setStatusMsg("");
+    setSubmitting(true);
+
+    const { error } = await supabase.from("offres_emploi").insert({
+      recruteur_id: profile.id,
+      titre,
+      entreprise,
+      ville: ville.trim() || profile.city || "Bujumbura",
+      description,
+    });
+
+    setSubmitting(false);
+
+    if (error) {
+      setStatusMsg("Erreur lors de la publication : " + error.message);
+      return;
+    }
+
+    setTitre("");
+    setEntreprise("");
+    setVille(profile.city || "Bujumbura");
+    setDescription("");
+    setStatusMsg("Offre d'emploi publiée avec succès !");
+    await loadRecruteurData(profile.id);
+  }
+
+  async function handleSupprimerOffre(offreId: string) {
+    if (!profile) return;
+    const confirmed = window.confirm(
+      "Voulez-vous vraiment supprimer cette offre d'emploi ?"
+    );
+    if (!confirmed) return;
+
+    setDeletingOffreId(offreId);
+    setStatusMsg("");
+
+    const { error } = await supabase
+      .from("offres_emploi")
+      .delete()
+      .eq("id", offreId);
+
+    setDeletingOffreId(null);
+
+    if (error) {
+      setStatusMsg("Erreur lors de la suppression : " + error.message);
+      return;
+    }
+
+    setStatusMsg("Offre supprimée avec succès.");
+    await loadRecruteurData(profile.id);
+  }
+
+  async function handleChangeStatut(
+    candidatureId: string,
+    nouveauStatut: "acceptee" | "refusee"
+  ) {
+    if (!profile) return;
+    setUpdatingId(candidatureId);
+    setStatusMsg("");
+
+    const { error } = await supabase
+      .from("candidatures")
+      .update({ statut: nouveauStatut })
+      .eq("id", candidatureId);
+
+    setUpdatingId(null);
+
+    if (error) {
+      setStatusMsg("Erreur lors de la mise à jour : " + error.message);
+      return;
+    }
+
+    setStatusMsg(
+      nouveauStatut === "acceptee"
+        ? "Candidature acceptée avec succès !"
+        : "Candidature refusée."
+    );
+    await loadRecruteurData(profile.id);
+  }
+
+  async function handleDeconnexion() {
+    await supabase.auth.signOut();
+    router.push("/connexion");
+    router.refresh();
+  }
+
+  if (loading) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-gray-100 px-4">
+        <p className="font-medium text-gray-700">
+          Chargement de l&apos;espace recruteur...
+        </p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-gray-100 px-4 py-8">
+      <div className="mx-auto max-w-4xl space-y-6">
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-6 shadow">
+          <div>
+            <p className="text-sm font-semibold text-blue-700">AKAZI BURUNDI</p>
+            <h1 className="text-2xl font-bold text-gray-900">
+              Espace Recruteur — {profile?.full_name ?? "Recruteur"}
+            </h1>
+            <p className="text-sm text-gray-600">
+              Ville : {profile?.city ?? "Non précisée"} • Téléphone :{" "}
+              {profile?.phone ?? "Non précisé"} • Rôle : {profile?.role}
+            </p>
+          </div>
+
+          <button
+            onClick={handleDeconnexion}
+            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+          >
+            Se déconnecter
+          </button>
+        </header>
+
+        {statusMsg && (
+          <div className="rounded-xl bg-blue-50 p-4 text-sm text-blue-900 shadow-sm">
+            {statusMsg}
+          </div>
+        )}
+
+        <section className="rounded-2xl bg-white p-6 shadow">
+          <h2 className="mb-4 text-xl font-bold text-gray-900">
+            Publier une nouvelle offre d&apos;emploi
+          </h2>
+
+          <form onSubmit={handleCreerOffre} className="space-y-4">
+            <div>
+              <label className="mb-1 block font-medium text-gray-700">
+                Titre du poste
+              </label>
+              <input
+                type="text"
+                required
+                value={titre}
+                onChange={(e) => setTitre(e.target.value)}
+                placeholder="Ex : Développeur Web Junior"
+                className="w-full rounded-lg border p-3 text-gray-900"
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block font-medium text-gray-700">
+                  Entreprise / Organisation
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={entreprise}
+                  onChange={(e) => setEntreprise(e.target.value)}
+                  placeholder="Ex : Akazi Burundi"
+                  className="w-full rounded-lg border p-3 text-gray-900"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-medium text-gray-700">
+                  Ville
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={ville}
+                  onChange={(e) => setVille(e.target.value)}
+                  placeholder="Ex : Bujumbura"
+                  className="w-full rounded-lg border p-3 text-gray-900"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block font-medium text-gray-700">
+                Description du poste
+              </label>
+              <textarea
+                rows={4}
+                required
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Décrivez les missions, compétences demandées et conditions..."
+                className="w-full rounded-lg border p-3 text-gray-900"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-lg bg-blue-700 px-6 py-3 font-bold text-white hover:bg-blue-800 disabled:opacity-50"
+            >
+              {submitting ? "Publication en cours..." : "Publier l'offre"}
+            </button>
+          </form>
+        </section>
+
+        <section className="rounded-2xl bg-white p-6 shadow">
+          <h2 className="mb-4 text-xl font-bold text-gray-900">
+            Mes offres publiées ({offres.length})
+          </h2>
+
+          {offres.length === 0 ? (
+            <p className="text-sm text-gray-600">
+              Vous n&apos;avez encore publié aucune offre.
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {offres.map((offre) => {
+                const offreCandidatures = candidatures.filter(
+                  (c) => c.offre_id === offre.id
+                );
+
+                return (
+                  <div key={offre.id} className="rounded-xl border p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-lg font-bold text-blue-800">
+                        {offre.titre}
+                      </h3>
+
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-800">
+                          {offreCandidatures.length} candidature(s)
+                        </span>
+
+                        <button
+                          type="button"
+                          disabled={deletingOffreId === offre.id}
+                          onClick={() => handleSupprimerOffre(offre.id)}
+                          className="rounded-lg bg-red-100 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-200 disabled:opacity-50"
+                        >
+                          {deletingOffreId === offre.id
+                            ? "Suppression..."
+                            : "Supprimer"}
+                        </button>
+                      </div>
+                    </div>
+
+                    <p className="text-sm font-medium text-gray-700">
+                      {offre.entreprise} • {offre.ville}
+                    </p>
+                    <p className="mt-1 text-sm text-gray-600">
+                      {offre.description}
+                    </p>
+
+                    <div className="mt-4 border-t pt-3">
+                      <p className="mb-2 text-xs font-bold uppercase text-gray-500">
+                        Candidats ayant postulé
+                      </p>
+
+                      {offreCandidatures.length === 0 ? (
+                        <p className="text-xs text-gray-500">
+                          Aucune candidature pour cette offre pour le moment.
+                        </p>
+                      ) : (
+                        <ul className="space-y-2">
+                          {offreCandidatures.map((cand) => (
+                            <li
+                              key={cand.id}
+                              className="flex flex-col justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2.5 text-sm sm:flex-row sm:items-center"
+                            >
+                              <div>
+                                <span className="font-semibold text-gray-900">
+                                  {cand.profiles?.full_name ?? "Candidat"}
+                                </span>
+                                <span className="text-gray-600">
+                                  {" "}
+                                  • {cand.profiles?.city ?? "Ville non précisée"} •{" "}
+                                  {cand.profiles?.phone ?? "Tél non précisé"}
+                                </span>
+                                {cand.lettre_motivation && (
+                                  <p className="mt-1 rounded bg-white px-2.5 py-1.5 text-xs text-gray-700 border">
+                                    &laquo; {cand.lettre_motivation} &raquo;
+                                  </p>
+                                )}
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`rounded px-2 py-0.5 text-xs font-semibold ${
+                                    cand.statut === "acceptee"
+                                      ? "bg-green-100 text-green-800"
+                                      : cand.statut === "refusee"
+                                        ? "bg-red-100 text-red-800"
+                                        : "bg-yellow-100 text-yellow-800"
+                                  }`}
+                                >
+                                  {cand.statut === "acceptee"
+                                    ? "Acceptée"
+                                    : cand.statut === "refusee"
+                                      ? "Refusée"
+                                      : "En attente"}
+                                </span>
+
+                                <button
+                                  type="button"
+                                  disabled={
+                                    updatingId === cand.id ||
+                                    cand.statut === "acceptee"
+                                  }
+                                  onClick={() =>
+                                    handleChangeStatut(cand.id, "acceptee")
+                                  }
+                                  className="rounded bg-green-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-40"
+                                >
+                                  Accepter
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={
+                                    updatingId === cand.id ||
+                                    cand.statut === "refusee"
+                                  }
+                                  onClick={() =>
+                                    handleChangeStatut(cand.id, "refusee")
+                                  }
+                                  className="rounded bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-40"
+                                >
+                                  Refuser
+                                </button>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

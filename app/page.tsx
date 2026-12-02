@@ -1,69 +1,139 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { createClient } from "../utils/supabase/client";
+
+type OffreEmploi = {
+  id: string;
+  titre: string;
+  entreprise: string;
+  ville?: string;
+  description: string;
+  created_at?: string;
+};
+
+export default function HomePage() {
+  const supabase = createClient();
+  const [offres, setOffres] = useState<OffreEmploi[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadPublicOffres() {
+      const { data } = await supabase
+        .from("offres_emploi")
+        .select("id, titre, entreprise, ville, description, created_at")
+        .order("created_at", { ascending: false });
+
+      if (data) {
+        setOffres(data);
+      }
+      setLoading(false);
+    }
+
+    loadPublicOffres();
+  }, [supabase]);
+
+  const filteredOffres = offres.filter((offre) => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      offre.titre.toLowerCase().includes(q) ||
+      offre.entreprise.toLowerCase().includes(q) ||
+      (offre.ville ?? "").toLowerCase().includes(q) ||
+      offre.description.toLowerCase().includes(q)
+    );
+  });
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <main className="min-h-screen bg-gray-100 px-4 py-10">
+      <div className="mx-auto max-w-4xl space-y-8">
+        <section className="rounded-2xl bg-white p-8 shadow">
+          <p className="text-sm font-bold uppercase tracking-wide text-blue-700">
+            AKAZI BURUNDI
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+
+          <h1 className="mt-2 text-3xl font-extrabold text-gray-900 sm:text-4xl">
+            Connectez les talents et les opportunités au Burundi
+          </h1>
+
+          <p className="mt-4 text-base text-gray-600">
+            Trouvez des offres d&apos;emploi à Bujumbura, Gitega, Burunga,Butanyerera,Buhumuza et
+            partout au Burundi, ou publiez vos opportunités en tant que
+            recruteur.
+          </p>
+
+          <div className="mt-6 flex flex-wrap gap-4">
+            <Link
+              href="/inscription"
+              className="rounded-lg bg-blue-700 px-6 py-3 font-bold text-white hover:bg-blue-800"
+            >
+              Créer un compte
+            </Link>
+
+            <Link
+              href="/connexion"
+              className="rounded-lg border border-blue-700 px-6 py-3 font-bold text-blue-700 hover:bg-blue-50"
+            >
+              Se connecter
+            </Link>
+          </div>
+        </section>
+
+        <section className="rounded-2xl bg-white p-6 shadow">
+          <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <h2 className="text-xl font-bold text-gray-900">
+              Dernières offres d&apos;emploi ({filteredOffres.length})
+            </h2>
+
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Rechercher poste, entreprise ou ville..."
+              className="w-full rounded-lg border px-3 py-2 text-sm text-gray-900 sm:w-72"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+          </div>
+
+          {loading ? (
+            <p className="text-sm text-gray-600">Chargement des offres...</p>
+          ) : filteredOffres.length === 0 ? (
+            <p className="text-sm text-gray-600">
+              Aucune offre d&apos;emploi disponible pour le moment.
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {filteredOffres.map((offre) => (
+                <div
+                  key={offre.id}
+                  className="flex flex-col justify-between gap-4 rounded-xl border p-4 sm:flex-row sm:items-center"
+                >
+                  <div>
+                    <h3 className="text-lg font-bold text-blue-800">
+                      {offre.titre}
+                    </h3>
+                    <p className="text-sm font-medium text-gray-700">
+                      {offre.entreprise}
+                      {offre.ville ? ` • ${offre.ville}` : ""}
+                    </p>
+                    <p className="mt-1 text-sm text-gray-600">
+                      {offre.description}
+                    </p>
+                  </div>
+
+                  <Link
+                    href="/connexion"
+                    className="rounded-lg bg-blue-700 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-blue-800"
+                  >
+                    Postuler
+                  </Link>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
   );
 }
