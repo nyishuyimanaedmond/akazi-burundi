@@ -1,101 +1,95 @@
-
 "use client";
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { createClient } from "../../utils/supabase/client";
+import { useRouter } from "next/navigation";
+import { inscrireUtilisateur } from "../actions/auth";
 
 export default function InscriptionPage() {
-  const [nom, setNom] = useState("");
+  const router = useRouter();
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [telephone, setTelephone] = useState("");
-  const [ville, setVille] = useState("");
+  const [phone, setPhone] = useState("");
+  const [city, setCity] = useState("Bujumbura");
   const [role, setRole] = useState("candidat");
   const [password, setPassword] = useState("");
-  const [confirmation, setConfirmation] = useState("");
-  const [message, setMessage] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const supabase = createClient();
-
-  async function handleInscription(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setMessage("");
+    setErrorMsg("");
+    setSuccessMsg("");
 
-    if (password !== confirmation) {
-      setMessage("Les mots de passe ne correspondent pas.");
+    if (password !== confirmPassword) {
+      setErrorMsg("Les mots de passe ne correspondent pas.");
       return;
     }
 
     if (password.length < 6) {
-      setMessage("Le mot de passe doit contenir au moins 6 caractères.");
+      setErrorMsg("Le mot de passe doit contenir au moins 6 caractères.");
       return;
     }
 
     setLoading(true);
 
-    const { error } = await supabase.auth.signUp({
-      email,
+    const res = await inscrireUtilisateur({
+      fullName: fullName.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      city: city.trim(),
+      role,
       password,
-      options: {
-        data: {
-          nom_complet: nom,
-          telephone,
-          ville,
-          role,
-        },
-      },
     });
 
     setLoading(false);
 
-    if (error) {
-      setMessage("Erreur : " + error.message);
+    if (res.error) {
+      setErrorMsg("Erreur : " + res.error);
       return;
     }
 
-    setMessage(
-      "Inscription réussie ! Vérifiez votre adresse e-mail pour confirmer votre compte si nécessaire."
-    );
-
-    setNom("");
-    setEmail("");
-    setTelephone("");
-    setVille("");
-    setPassword("");
-    setConfirmation("");
+    if (res.session) {
+      const dest =
+        role === "recruteur" ? "/dashboard/recruteur" : "/dashboard/candidat";
+      router.push(dest);
+      router.refresh();
+    } else {
+      setSuccessMsg(
+        "Compte créé avec succès ! Vérifiez votre boîte e-mail ou connectez-vous."
+      );
+    }
   }
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-gray-100 px-4 py-10">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-8 shadow-lg">
-
-        <h1 className="mb-2 text-center text-3xl font-bold text-blue-700">
+      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow">
+        <p className="text-sm font-bold uppercase text-blue-700">
           AKAZI BURUNDI
+        </p>
+        <h1 className="mt-1 text-2xl font-bold text-gray-900">
+          Créer un compte
         </h1>
 
-        <p className="mb-8 text-center text-gray-600">
-          Créez votre compte pour trouver un emploi ou recruter.
-        </p>
-
-        <form onSubmit={handleInscription} className="space-y-4">
-
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label className="mb-1 block font-medium text-gray-700">
+            <label className="mb-1 block text-sm font-medium text-gray-700">
               Nom complet
             </label>
             <input
               type="text"
               required
-              value={nom}
-              onChange={(e) => setNom(e.target.value)}
-              placeholder="Votre nom complet"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Ex : NYISHUYIMANA Edmond"
               className="w-full rounded-lg border p-3 text-gray-900"
             />
           </div>
 
           <div>
-            <label className="mb-1 block font-medium text-gray-700">
+            <label className="mb-1 block text-sm font-medium text-gray-700">
               Adresse e-mail
             </label>
             <input
@@ -103,41 +97,41 @@ export default function InscriptionPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="exemple@email.com"
+              placeholder="exemple@gmail.com"
               className="w-full rounded-lg border p-3 text-gray-900"
             />
           </div>
 
           <div>
-            <label className="mb-1 block font-medium text-gray-700">
+            <label className="mb-1 block text-sm font-medium text-gray-700">
               Téléphone
             </label>
             <input
               type="tel"
               required
-              value={telephone}
-              onChange={(e) => setTelephone(e.target.value)}
-              placeholder="+257 ..."
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+257 62 00 00 00"
               className="w-full rounded-lg border p-3 text-gray-900"
             />
           </div>
 
           <div>
-            <label className="mb-1 block font-medium text-gray-700">
+            <label className="mb-1 block text-sm font-medium text-gray-700">
               Ville
             </label>
             <input
               type="text"
               required
-              value={ville}
-              onChange={(e) => setVille(e.target.value)}
-              placeholder="Exemple : Bujumbura"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder="Bujumbura"
               className="w-full rounded-lg border p-3 text-gray-900"
             />
           </div>
 
           <div>
-            <label className="mb-1 block font-medium text-gray-700">
+            <label className="mb-1 block text-sm font-medium text-gray-700">
               Type de compte
             </label>
             <select
@@ -151,60 +145,60 @@ export default function InscriptionPage() {
           </div>
 
           <div>
-            <label className="mb-1 block font-medium text-gray-700">
+            <label className="mb-1 block text-sm font-medium text-gray-700">
               Mot de passe
             </label>
             <input
               type="password"
               required
-              minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 6 caractères"
+              placeholder="••••••"
               className="w-full rounded-lg border p-3 text-gray-900"
             />
           </div>
 
           <div>
-            <label className="mb-1 block font-medium text-gray-700">
+            <label className="mb-1 block text-sm font-medium text-gray-700">
               Confirmer le mot de passe
             </label>
             <input
               type="password"
               required
-              value={confirmation}
-              onChange={(e) => setConfirmation(e.target.value)}
-              placeholder="Confirmez votre mot de passe"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="••••••"
               className="w-full rounded-lg border p-3 text-gray-900"
             />
           </div>
 
-          {message && (
-            <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800">
-              {message}
-            </p>
+          {errorMsg && (
+            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              {errorMsg}
+            </div>
+          )}
+
+          {successMsg && (
+            <div className="rounded-lg bg-green-50 p-3 text-sm text-green-700">
+              {successMsg}
+            </div>
           )}
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-blue-700 p-3 font-bold text-white hover:bg-blue-800 disabled:opacity-50"
+            className="w-full rounded-lg bg-blue-700 py-3 font-bold text-white hover:bg-blue-800 disabled:opacity-50"
           >
-            {loading ? "Inscription en cours..." : "Créer mon compte"}
+            {loading ? "Création en cours..." : "Créer mon compte"}
           </button>
-
         </form>
 
-        <p className="mt-6 text-center text-sm text-gray-600">
+        <p className="mt-4 text-center text-sm text-gray-600">
           Vous avez déjà un compte ?{" "}
-          <Link
-            href="/connexion"
-            className="font-semibold text-blue-700"
-          >
+          <Link href="/connexion" className="font-semibold text-blue-700">
             Se connecter
           </Link>
         </p>
-
       </div>
     </main>
   );
