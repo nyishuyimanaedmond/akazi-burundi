@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "../../../utils/supabase/client";
@@ -42,7 +42,7 @@ function normalizeUrl(url: string): string | null {
   return `https://${trimmed}`;
 }
 
-export default function OffreDetailPage() {
+function OffreDetailContent() {
   const params = useParams();
   const router = useRouter();
   const supabase = createClient();
@@ -56,7 +56,6 @@ export default function OffreDetailPage() {
     null
   );
 
-  // Formulaire de candidature directe
   const [showApplyForm, setShowApplyForm] = useState(false);
   const [cvUrl, setCvUrl] = useState("");
   const [motivation, setMotivation] = useState("");
@@ -144,7 +143,9 @@ export default function OffreDetailPage() {
     setSubmitting(false);
 
     if (error) {
-      setStatusMsg("Erreur lors de l'envoi de votre candidature : " + error.message);
+      setStatusMsg(
+        "Erreur lors de l'envoi de votre candidature : " + error.message
+      );
       return;
     }
 
@@ -454,5 +455,21 @@ export default function OffreDetailPage() {
         </article>
       </div>
     </main>
+  );
+}
+
+export default function OffreDetailPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen flex items-center justify-center bg-gray-100 px-4">
+          <p className="font-medium text-gray-700">
+            Chargement de l&apos;offre d&apos;emploi...
+          </p>
+        </main>
+      }
+    >
+      <OffreDetailContent />
+    </Suspense>
   );
 }
