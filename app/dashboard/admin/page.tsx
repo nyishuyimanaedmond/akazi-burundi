@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "../../../utils/supabase/client";
 
+const ADMIN_EMAILS = ["nyishuyimanaedmond3@gmail.com"];
+
 type OffreAdmin = {
   id: string;
   recruteur_id: string;
@@ -37,6 +39,8 @@ export default function AdminDashboardPage() {
   const router = useRouter();
   const supabase = createClient();
 
+  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [adminEmail, setAdminEmail] = useState("");
   const [offres, setOffres] = useState<OffreAdmin[]>([]);
   const [candidatures, setCandidatures] = useState<CandidatureStat[]>([]);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -79,6 +83,18 @@ export default function AdminDashboardPage() {
         return;
       }
 
+      const email = (user.email ?? "").toLowerCase().trim();
+      const allowed = ADMIN_EMAILS.map((e) => e.toLowerCase().trim()).includes(
+        email
+      );
+
+      if (!allowed) {
+        router.replace("/");
+        return;
+      }
+
+      setAdminEmail(email);
+      setIsAuthorized(true);
       await loadAdminStats();
       setLoading(false);
     }
@@ -88,7 +104,7 @@ export default function AdminDashboardPage() {
 
   async function handleDeleteOffre(offreId: string) {
     const confirmed = window.confirm(
-      "Confirmer la suppression de cette offre d'emploi ?"
+      "Confirmer la suppression définitive de cette offre d'emploi ?"
     );
     if (!confirmed) return;
 
@@ -118,11 +134,11 @@ export default function AdminDashboardPage() {
     (c) => c.statut === "en_attente"
   ).length;
 
-  if (loading) {
+  if (loading || !isAuthorized) {
     return (
       <main className="min-h-screen flex items-center justify-center bg-gray-100 px-4">
         <p className="font-medium text-gray-700">
-          Chargement du tableau de bord administration...
+          Vérification des droits d&apos;administration...
         </p>
       </main>
     );
@@ -134,14 +150,13 @@ export default function AdminDashboardPage() {
         <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-6 shadow">
           <div>
             <p className="text-sm font-semibold text-blue-700">
-              AKAZI BURUNDI • SUPERVISION
+              AKAZI BURUNDI • SUPERVISION ADMIN
             </p>
             <h1 className="text-2xl font-bold text-gray-900">
               Tableau de bord Administration
             </h1>
             <p className="text-sm text-gray-600">
-              Vue globale des offres d&apos;emploi et candidatures sur la
-              plateforme.
+              Connecté en tant qu&apos;administrateur ({adminEmail})
             </p>
           </div>
 
@@ -209,9 +224,12 @@ export default function AdminDashboardPage() {
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-base font-bold text-blue-800">
+                      <Link
+                        href={`/offres/${offre.id}`}
+                        className="text-base font-bold text-blue-800 hover:underline"
+                      >
                         {offre.titre}
-                      </p>
+                      </Link>
                       {offre.type_contrat && (
                         <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
                           {offre.type_contrat}
