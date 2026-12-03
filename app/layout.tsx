@@ -1,57 +1,74 @@
-import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AKAZI BURUNDI — Emploi & Recrutement au Burundi",
+  title: "AKAZI BURUNDI — Plateforme d'emploi et de recrutement",
   description:
-    "Plateforme burundaise de recherche d'emploi et de recrutement au Burundi.",
+    "Trouvez des offres d'emploi et des stages au Burundi, déposez votre candidature et suivez la liste officielle des candidats recrutés.",
+  manifest: "/manifest.json",
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "AKAZI BURUNDI",
+  },
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export const viewport: Viewport = {
+  themeColor: "#1d4ed8",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
     <html lang="fr">
-      <body className="flex min-h-screen flex-col bg-gray-100 text-gray-900 antialiased">
-        <header className="sticky top-0 z-40 border-b border-gray-200 bg-white">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+      <body className="min-h-screen flex flex-col bg-slate-50 text-gray-900 antialiased">
+        <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3.5">
             <Link href="/" className="flex items-center gap-2">
-              <span className="text-lg font-extrabold tracking-tight text-blue-800">
+              <span className="text-lg font-extrabold tracking-tight text-blue-700">
                 AKAZI BURUNDI
               </span>
-              <span className="rounded bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-800">
-                .BI
+              <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">
+                BI
               </span>
             </Link>
 
-            <nav className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold">
+            <nav className="flex flex-wrap items-center gap-2 sm:gap-4 text-sm font-medium">
               <Link
                 href="/"
-                className="rounded-lg px-3 py-2 text-gray-700 hover:bg-gray-100"
+                className="rounded-lg px-2.5 py-1.5 text-gray-700 hover:bg-gray-100 hover:text-blue-700"
               >
                 Accueil
               </Link>
               <Link
                 href="/offres"
-                className="rounded-lg px-3 py-2 text-gray-700 hover:bg-gray-100"
+                className="rounded-lg px-2.5 py-1.5 text-gray-700 hover:bg-gray-100 hover:text-blue-700"
               >
                 Offres
               </Link>
               <Link
                 href="/dashboard/candidat"
-                className="rounded-lg px-3 py-2 text-gray-700 hover:bg-gray-100"
+                className="rounded-lg px-2.5 py-1.5 text-gray-700 hover:bg-gray-100 hover:text-blue-700"
               >
                 Candidat
               </Link>
               <Link
                 href="/connexion"
-                className="rounded-lg border border-blue-700 px-3 py-2 text-blue-700 hover:bg-blue-50"
+                className="rounded-lg border border-gray-300 px-3.5 py-1.5 text-xs font-semibold text-gray-800 hover:bg-gray-50"
               >
                 Connexion
               </Link>
               <Link
                 href="/inscription"
-                className="rounded-lg bg-blue-700 px-3.5 py-2 text-white hover:bg-blue-800"
+                className="rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
               >
                 Inscription
               </Link>
@@ -61,23 +78,21 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 
         <div className="flex-1">{children}</div>
 
-        <footer className="border-t border-gray-200 bg-white py-6 text-center text-sm text-gray-700">
-          <div className="mx-auto max-w-6xl space-y-1.5 px-4">
-            <p className="font-bold text-gray-900">
+        <footer className="border-t border-gray-200 bg-white py-6 text-center text-xs text-gray-600">
+          <div className="mx-auto max-w-6xl space-y-1 px-4">
+            <p className="font-bold text-gray-800">
               AKAZI BURUNDI — Plateforme d&apos;emploi et de recrutement
             </p>
             <p>
-              <a
-                href="tel:+25762515736"
-                className="rounded-md bg-blue-50 px-2.5 py-0.5 font-bold text-blue-800 hover:bg-blue-100"
-              >
+              Contact :{" "}
+              <span className="font-semibold text-blue-700">
                 Tel : 62515736
-              </a>{" "}
+              </span>{" "}
               •{" "}
-              <span className="font-bold text-gray-900">
+              <span className="font-semibold text-gray-800">
                 Edmond NYISHUYIMANA
               </span>{" "}
-              • © 2026 — Tous droits réservés
+              • © {new Date().getFullYear()}
             </p>
           </div>
         </footer>
