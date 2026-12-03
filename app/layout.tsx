@@ -32,6 +32,12 @@ export default function RootLayout({
                 Offres
               </Link>
               <Link
+                href="/#recrutes"
+                className="text-gray-700 hover:text-blue-700"
+              >
+                Candidats recrutés
+              </Link>
+              <Link
                 href="/connexion"
                 className="text-gray-700 hover:text-blue-700"
               >
@@ -49,22 +55,22 @@ export default function RootLayout({
 
         <div className="flex-1">{children}</div>
 
-        <footer className="border-t border-gray-200 bg-white py-6 text-center text-xs text-gray-500">
-          <div className="mx-auto max-w-5xl px-4 space-y-1">
-            <p className="font-semibold text-gray-700">
+        <footer className="border-t border-gray-200 bg-white py-6 text-center text-sm text-gray-600">
+          <div className="mx-auto max-w-5xl space-y-2 px-4">
+            <p className="font-bold text-gray-800">
               AKAZI BURUNDI — Connecter les talents et les opportunités au
               Burundi
             </p>
-            <p>
+            <p className="text-sm text-gray-700">
               Développé au Burundi par{" "}
               <a
                 href="tel:+25762515736"
-                className="font-semibold text-blue-700 hover:underline"
+                className="inline-block rounded-md bg-blue-50 px-2.5 py-0.5 font-bold text-blue-800 hover:bg-blue-100"
               >
-                Tel : +257 62 51 57 36
+                Tel : 62515736
               </a>{" "}
               •{" "}
-              <span className="font-semibold text-gray-700">
+              <span className="font-bold text-gray-900">
                 Edmond NYISHUYIMANA
               </span>{" "}
               • © {new Date().getFullYear()}
