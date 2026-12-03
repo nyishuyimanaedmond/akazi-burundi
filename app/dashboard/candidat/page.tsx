@@ -29,6 +29,7 @@ type CandidatureItem = {
   id: string;
   offre_id: string;
   lettre_motivation?: string | null;
+  cv_url?: string | null;
   statut: string;
   created_at?: string;
 };
@@ -53,6 +54,13 @@ function formatDateFr(dateStr?: string) {
   });
 }
 
+function normalizeUrl(url: string): string | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 export default function CandidatDashboardPage() {
   const router = useRouter();
   const supabase = createClient();
@@ -73,10 +81,12 @@ export default function CandidatDashboardPage() {
   const [selectedVille, setSelectedVille] = useState("Toutes les villes");
   const [selectedOffreId, setSelectedOffreId] = useState<string | null>(null);
   const [motivation, setMotivation] = useState("");
+  const [cvUrl, setCvUrl] = useState("");
   const [submittingId, setSubmittingId] = useState<string | null>(null);
 
   const [editingCandId, setEditingCandId] = useState<string | null>(null);
   const [editMotivation, setEditMotivation] = useState("");
+  const [editCvUrl, setEditCvUrl] = useState("");
   const [savingCandId, setSavingCandId] = useState<string | null>(null);
 
   const [statusMsg, setStatusMsg] = useState("");
@@ -85,7 +95,7 @@ export default function CandidatDashboardPage() {
   async function loadCandidatures(userId: string) {
     const { data } = await supabase
       .from("candidatures")
-      .select("id, offre_id, lettre_motivation, statut, created_at")
+      .select("id, offre_id, lettre_motivation, cv_url, statut, created_at")
       .eq("candidat_id", userId)
       .order("created_at", { ascending: false });
 
@@ -188,6 +198,7 @@ export default function CandidatDashboardPage() {
       offre_id: offreId,
       candidat_id: profile.id,
       lettre_motivation: motivation.trim() || null,
+      cv_url: normalizeUrl(cvUrl),
       statut: "en_attente",
     });
 
@@ -200,6 +211,7 @@ export default function CandidatDashboardPage() {
 
     setSelectedOffreId(null);
     setMotivation("");
+    setCvUrl("");
     setStatusMsg("Candidature envoyée avec succès !");
     await loadCandidatures(profile.id);
   }
@@ -207,6 +219,7 @@ export default function CandidatDashboardPage() {
   function startEditMotivation(cand: CandidatureItem) {
     setEditingCandId(cand.id);
     setEditMotivation(cand.lettre_motivation ?? "");
+    setEditCvUrl(cand.cv_url ?? "");
     setStatusMsg("");
   }
 
@@ -219,6 +232,7 @@ export default function CandidatDashboardPage() {
       .from("candidatures")
       .update({
         lettre_motivation: editMotivation.trim() || null,
+        cv_url: normalizeUrl(editCvUrl),
       })
       .eq("id", candId);
 
@@ -230,7 +244,7 @@ export default function CandidatDashboardPage() {
     }
 
     setEditingCandId(null);
-    setStatusMsg("Lettre de motivation modifiée avec succès !");
+    setStatusMsg("Candidature mise à jour avec succès !");
     await loadCandidatures(profile.id);
   }
 
@@ -510,6 +524,7 @@ export default function CandidatDashboardPage() {
                             onClick={() => {
                               setSelectedOffreId(isFormOpen ? null : offre.id);
                               setMotivation("");
+                              setCvUrl("");
                             }}
                             className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
                           >
@@ -524,15 +539,32 @@ export default function CandidatDashboardPage() {
                         {isEditingThisCand ? (
                           <div className="space-y-2.5 rounded-lg border border-amber-200 bg-amber-50/50 p-3">
                             <p className="text-xs font-bold uppercase tracking-wide text-amber-900">
-                              Modifier ma lettre de motivation
+                              Modifier ma candidature
                             </p>
-                            <textarea
-                              rows={3}
-                              value={editMotivation}
-                              onChange={(e) => setEditMotivation(e.target.value)}
-                              placeholder="Corrigez votre lettre de motivation..."
-                              className="w-full rounded-lg border bg-white p-2.5 text-sm text-gray-900"
-                            />
+                            <div>
+                              <label className="mb-1 block text-xs font-semibold text-gray-700">
+                                Lien CV / Portfolio
+                              </label>
+                              <input
+                                type="text"
+                                value={editCvUrl}
+                                onChange={(e) => setEditCvUrl(e.target.value)}
+                                placeholder="https://drive.google.com/... ou https://github.com/..."
+                                className="w-full rounded-lg border bg-white p-2 text-sm text-gray-900"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-xs font-semibold text-gray-700">
+                                Lettre de motivation
+                              </label>
+                              <textarea
+                                rows={3}
+                                value={editMotivation}
+                                onChange={(e) => setEditMotivation(e.target.value)}
+                                placeholder="Corrigez votre lettre de motivation..."
+                                className="w-full rounded-lg border bg-white p-2.5 text-sm text-gray-900"
+                              />
+                            </div>
                             <div className="flex flex-wrap gap-2">
                               <button
                                 type="button"
@@ -557,14 +589,32 @@ export default function CandidatDashboardPage() {
                           </div>
                         ) : (
                           <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
-                            <div className="flex-1">
-                              <p className="mb-1 text-xs font-bold uppercase tracking-wide text-gray-700">
-                                Lettre de motivation
-                              </p>
-                              <p className="whitespace-pre-line rounded border bg-gray-50 px-3 py-2 text-xs text-gray-800">
-                                {existingCand.lettre_motivation ||
-                                  "Aucune lettre de motivation renseignée."}
-                              </p>
+                            <div className="flex-1 space-y-2">
+                              <div>
+                                <p className="mb-1 text-xs font-bold uppercase tracking-wide text-gray-700">
+                                  Lettre de motivation
+                                </p>
+                                <p className="whitespace-pre-line rounded border bg-gray-50 px-3 py-2 text-xs text-gray-800">
+                                  {existingCand.lettre_motivation ||
+                                    "Aucune lettre de motivation renseignée."}
+                                </p>
+                              </div>
+
+                              {existingCand.cv_url && (
+                                <p className="text-xs text-gray-700">
+                                  <strong className="text-gray-700">
+                                    CV / Portfolio :{" "}
+                                  </strong>
+                                  <a
+                                    href={existingCand.cv_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="font-semibold text-blue-700 underline hover:text-blue-900"
+                                  >
+                                    {existingCand.cv_url}
+                                  </a>
+                                </p>
+                              )}
                             </div>
 
                             {existingCand.statut === "en_attente" && (
@@ -583,16 +633,32 @@ export default function CandidatDashboardPage() {
 
                     {isFormOpen && !existingCand && (
                       <div className="mt-4 border-t pt-3 space-y-3">
-                        <label className="block text-sm font-medium text-gray-700">
-                          Lettre de motivation (facultatif)
-                        </label>
-                        <textarea
-                          rows={3}
-                          value={motivation}
-                          onChange={(e) => setMotivation(e.target.value)}
-                          placeholder="Expliquez brièvement pourquoi vous êtes le bon candidat..."
-                          className="w-full rounded-lg border p-2.5 text-sm text-gray-900"
-                        />
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700">
+                            Lien CV / Portfolio (Google Drive, GitHub, LinkedIn...) — facultatif
+                          </label>
+                          <input
+                            type="text"
+                            value={cvUrl}
+                            onChange={(e) => setCvUrl(e.target.value)}
+                            placeholder="Ex : https://drive.google.com/... ou https://github.com/..."
+                            className="mt-1 w-full rounded-lg border p-2.5 text-sm text-gray-900"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700">
+                            Lettre de motivation (facultatif)
+                          </label>
+                          <textarea
+                            rows={3}
+                            value={motivation}
+                            onChange={(e) => setMotivation(e.target.value)}
+                            placeholder="Expliquez brièvement pourquoi vous êtes le bon candidat..."
+                            className="mt-1 w-full rounded-lg border p-2.5 text-sm text-gray-900"
+                          />
+                        </div>
+
                         <button
                           type="button"
                           disabled={submittingId === offre.id}

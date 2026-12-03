@@ -30,6 +30,7 @@ type CandidatureRow = {
   offre_id: string;
   candidat_id: string;
   lettre_motivation?: string | null;
+  cv_url?: string | null;
   statut: string;
   created_at?: string;
   candidat_profile?: {
@@ -127,7 +128,9 @@ export default function RecruteurDashboardPage() {
 
     const { data: candData, error: candError } = await supabase
       .from("candidatures")
-      .select("id, offre_id, candidat_id, lettre_motivation, statut, created_at")
+      .select(
+        "id, offre_id, candidat_id, lettre_motivation, cv_url, statut, created_at"
+      )
       .in("offre_id", offreIds)
       .order("created_at", { ascending: false });
 
@@ -887,6 +890,22 @@ export default function RecruteurDashboardPage() {
                                       Compétences :{" "}
                                     </strong>
                                     {cand.candidat_profile.competences}
+                                  </p>
+                                )}
+
+                                {cand.cv_url && (
+                                  <p className="text-xs text-gray-800">
+                                    <strong className="text-gray-700">
+                                      CV / Portfolio :{" "}
+                                    </strong>
+                                    <a
+                                      href={cand.cv_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="font-semibold text-blue-700 underline hover:text-blue-900"
+                                    >
+                                      Ouvrir le lien du CV / Portfolio
+                                    </a>
                                   </p>
                                 )}
 
