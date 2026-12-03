@@ -40,6 +40,7 @@ export default function HomePage() {
   const [offres, setOffres] = useState<OffreEmploi[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedVille, setSelectedVille] = useState("Toutes les villes");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -59,6 +60,46 @@ export default function HomePage() {
 
     loadPublicOffres();
   }, [supabase]);
+
+  function handleShareWhatsApp(offre: OffreEmploi) {
+    const shareUrl =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://akazi-burundi.vercel.app";
+
+    const message = [
+      `*AKAZI BURUNDI — Offre d'emploi*`,
+      `• *Poste :* ${offre.titre}`,
+      `• *Entreprise :* ${offre.entreprise}`,
+      `• *Ville :* ${offre.ville || "Burundi"}`,
+      offre.type_contrat ? `• *Contrat :* ${offre.type_contrat}` : "",
+      offre.salaire ? `• *Salaire :* ${offre.salaire}` : "",
+      ``,
+      `Postulez ici : ${shareUrl}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+  }
+
+  async function handleCopyOffre(offre: OffreEmploi) {
+    const shareUrl =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://akazi-burundi.vercel.app";
+
+    const text = `${offre.titre} chez ${offre.entreprise} (${offre.ville || "Burundi"}) — Postulez sur AKAZI BURUNDI : ${shareUrl}`;
+
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(offre.id);
+      setTimeout(() => setCopiedId(null), 2500);
+    } catch {
+      // Fallback ignoré si clipboard bloqué
+    }
+  }
 
   const filteredOffres = offres.filter((offre) => {
     const matchesVille =
@@ -203,12 +244,30 @@ export default function HomePage() {
                     </p>
                   </div>
 
-                  <Link
-                    href="/connexion"
-                    className="rounded-lg bg-blue-700 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-blue-800"
-                  >
-                    Postuler
-                  </Link>
+                  <div className="flex flex-col gap-2 sm:min-w-[145px]">
+                    <Link
+                      href="/connexion"
+                      className="rounded-lg bg-blue-700 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-blue-800"
+                    >
+                      Postuler
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={() => handleShareWhatsApp(offre)}
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-center text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      WhatsApp
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleCopyOffre(offre)}
+                      className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-center text-xs font-semibold text-gray-700 hover:bg-gray-100"
+                    >
+                      {copiedId === offre.id ? "Lien copié !" : "Copier l'offre"}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
