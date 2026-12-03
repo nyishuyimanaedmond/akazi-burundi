@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { createClient } from "../utils/supabase/client";
 
@@ -8,7 +8,7 @@ type OffreEmploi = {
   id: string;
   titre: string;
   entreprise: string;
-  ville?: string;
+  ville?: string | null;
   type_contrat?: string | null;
   salaire?: string | null;
   description: string;
@@ -19,7 +19,6 @@ type RecrutePublicItem = {
   id: string;
   offre_id: string;
   candidat_id: string;
-  created_at?: string;
   full_name: string;
   city: string;
   phone_masked: string;
@@ -27,24 +26,6 @@ type RecrutePublicItem = {
   poste_titre: string;
   entreprise: string;
 };
-
-const VILLES_BURUNDI = [
-  "Toutes les villes",
-  "Bujumbura",
-  "Gitega",
-  "Burunga",
-  "Butanyerera",
-  "Buhumuza",
-];
-
-const TYPES_CONTRAT = [
-  "Tous les contrats",
-  "Temps plein",
-  "Stage",
-  "CDD",
-  "CDI",
-  "Mission / Freelance",
-];
 
 function formatDateFr(dateStr?: string) {
   if (!dateStr) return "";
@@ -71,33 +52,68 @@ function formatRankFr(index: number) {
 
 export default function HomePage() {
   const supabase = createClient();
+
   const [offres, setOffres] = useState<OffreEmploi[]>([]);
   const [recrutes, setRecrutes] = useState<RecrutePublicItem[]>([]);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [recruteSearch, setRecruteSearch] = useState("");
-  const [selectedVille, setSelectedVille] = useState("Toutes les villes");
-  const [selectedContrat, setSelectedContrat] = useState("Tous les contrats");
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [appliedOffreIds, setAppliedOffreIds] = useState<string[]>([]);
+
+  // Gusaba akazi ako kanya kuri /
+  const [activeOffreId, setActiveOffreId] = useState<string | null>(null);
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [city, setCity] = useState("Bujumbura");
+  const [competences, setCompetences] = useState("");
+  const [motivation, setMotivation] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function loadPublicData() {
-      const [{ data: offresData }, { data: recrutesData }] = await Promise.all([
-        supabase
-          .from("offres_emploi")
-          .select(
-            "id, titre, entreprise, ville, type_contrat, salaire, description, created_at"
-          )
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("candidatures")
-          .select("id, offre_id, candidat_id, created_at")
-          .eq("publie_sur_accueil", true)
-          .order("created_at", { ascending: true }),
-      ]);
+    async function loadHome() {
+      const [{ data: offresData }, { data: recrutesData }, { data: authData }] =
+        await Promise.all([
+          supabase
+            .from("offres_emploi")
+            .select(
+              "id, titre, entreprise, ville, type_contrat, salaire, description, created_at"
+            )
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("candidatures")
+            .select("id, offre_id, candidat_id, created_at")
+            .eq("publie_sur_accueil", true)
+            .order("created_at", { ascending: true }),
+          supabase.auth.getUser(),
+        ]);
 
       const listOffres = offresData ?? [];
       setOffres(listOffres);
+
+      const currentUid = authData?.user?.id ?? null;
+      setUserId(currentUid);
+
+      if (currentUid) {
+        const [{ data: prof }, { data: myCands }] = await Promise.all([
+          supabase
+            .from("profiles")
+            .select("full_name, phone, city, competences")
+            .eq("id", currentUid)
+            .maybeSingle(),
+          supabase
+            .from("candidatures")
+            .select("offre_id")
+            .eq("candidat_id", currentUid),
+        ]);
+
+        if (prof) {
+          setFullName(prof.full_name || "");
+          setPhone(prof.phone || "");
+          setCity(prof.city || "Bujumbura");
+          setCompetences(prof.competences || "");
+        }
+        setAppliedOffreIds((myCands ?? []).map((c) => c.offre_id));
+      }
 
       const rawRecrutes = recrutesData ?? [];
       if (rawRecrutes.length > 0) {
@@ -114,24 +130,23 @@ export default function HomePage() {
         );
         const offreMap = new Map(listOffres.map((o) => [o.id, o]));
 
-        const formatted: RecrutePublicItem[] = rawRecrutes.map((r) => {
-          const prof = profileMap.get(r.candidat_id);
-          const off = offreMap.get(r.offre_id);
-          return {
-            id: r.id,
-            offre_id: r.offre_id,
-            candidat_id: r.candidat_id,
-            created_at: r.created_at,
-            full_name: prof?.full_name || "Candidat retenu",
-            city: prof?.city || "Burundi",
-            phone_masked: maskPhone(prof?.phone),
-            competences: prof?.competences || "Non précisées",
-            poste_titre: off?.titre || "Poste attribué",
-            entreprise: off?.entreprise || "AKAZI BURUNDI",
-          };
-        });
-
-        setRecrutes(formatted);
+        setRecrutes(
+          rawRecrutes.map((r) => {
+            const prof = profileMap.get(r.candidat_id);
+            const off = offreMap.get(r.offre_id);
+            return {
+              id: r.id,
+              offre_id: r.offre_id,
+              candidat_id: r.candidat_id,
+              full_name: prof?.full_name || "Candidat retenu",
+              city: prof?.city || "Burundi",
+              phone_masked: maskPhone(prof?.phone),
+              competences: prof?.competences || "Non précisées",
+              poste_titre: off?.titre || "Poste attribué",
+              entreprise: off?.entreprise || "AKAZI BURUNDI",
+            };
+          })
+        );
       } else {
         setRecrutes([]);
       }
@@ -139,362 +154,281 @@ export default function HomePage() {
       setLoading(false);
     }
 
-    loadPublicData();
+    loadHome();
   }, [supabase]);
 
-  function getOffreUrl(offreId: string) {
-    if (typeof window !== "undefined") {
-      return `${window.location.origin}/offres/${offreId}`;
+  async function handleQuickApply(e: FormEvent<HTMLFormElement>, offreId: string) {
+    e.preventDefault();
+    setFeedbackMsg("");
+
+    if (!userId) {
+      setFeedbackMsg(
+        "Kugira ngo usabe akazi, banza winjire mu rubuga ukoresheje konti yawe."
+      );
+      return;
     }
-    return `https://akazi-burundi.vercel.app/offres/${offreId}`;
-  }
 
-  function handleShareWhatsApp(offre: OffreEmploi) {
-    const shareUrl = getOffreUrl(offre.id);
+    setSubmitting(true);
 
-    const message = [
-      `*AKAZI BURUNDI — Offre d'emploi*`,
-      `• *Poste :* ${offre.titre}`,
-      `• *Entreprise :* ${offre.entreprise}`,
-      `• *Ville :* ${offre.ville || "Burundi"}`,
-      offre.type_contrat ? `• *Contrat :* ${offre.type_contrat}` : "",
-      offre.salaire ? `• *Salaire :* ${offre.salaire}` : "",
-      ``,
-      `Voir l'offre et postuler : ${shareUrl}`,
-    ]
-      .filter(Boolean)
-      .join("\n");
+    await supabase
+      .from("profiles")
+      .update({
+        full_name: fullName.trim() || null,
+        phone: phone.trim() || null,
+        city: city.trim() || null,
+        competences: competences.trim() || null,
+      })
+      .eq("id", userId);
 
-    const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
-    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
-  }
+    const { error } = await supabase.from("candidatures").insert({
+      offre_id: offreId,
+      candidat_id: userId,
+      lettre_motivation: motivation.trim() || null,
+      statut: "en_attente",
+      publie_sur_accueil: false,
+    });
 
-  async function handleCopyOffre(offre: OffreEmploi) {
-    const shareUrl = getOffreUrl(offre.id);
-    const text = `${offre.titre} chez ${offre.entreprise} (${offre.ville || "Burundi"}) — Voir l'offre sur AKAZI BURUNDI : ${shareUrl}`;
+    setSubmitting(false);
 
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(offre.id);
-      setTimeout(() => setCopiedId(null), 2500);
-    } catch {
-      // Fallback ignoré si clipboard bloqué
+    if (error) {
+      setFeedbackMsg("Ntivyashobotse kohereza ubusabe : " + error.message);
+      return;
     }
-  }
 
-  const filteredOffres = offres.filter((offre) => {
-    const matchesVille =
-      selectedVille === "Toutes les villes" ||
-      (offre.ville ?? "").toLowerCase().includes(selectedVille.toLowerCase());
-
-    const matchesContrat =
-      selectedContrat === "Tous les contrats" ||
-      (offre.type_contrat ?? "").toLowerCase() ===
-        selectedContrat.toLowerCase();
-
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return matchesVille && matchesContrat;
-
-    const matchesQuery =
-      offre.titre.toLowerCase().includes(q) ||
-      offre.entreprise.toLowerCase().includes(q) ||
-      (offre.ville ?? "").toLowerCase().includes(q) ||
-      (offre.type_contrat ?? "").toLowerCase().includes(q) ||
-      offre.description.toLowerCase().includes(q);
-
-    return matchesVille && matchesContrat && matchesQuery;
-  });
-
-  const filteredRecrutes = recrutes.filter((rec) => {
-    const q = recruteSearch.trim().toLowerCase();
-    if (!q) return true;
-    const refCode = `akz-${rec.candidat_id.slice(0, 5).toLowerCase()}`;
-    return (
-      rec.full_name.toLowerCase().includes(q) ||
-      rec.city.toLowerCase().includes(q) ||
-      rec.poste_titre.toLowerCase().includes(q) ||
-      rec.entreprise.toLowerCase().includes(q) ||
-      rec.competences.toLowerCase().includes(q) ||
-      refCode.includes(q)
+    setAppliedOffreIds((prev) => [...prev, offreId]);
+    setActiveOffreId(null);
+    setMotivation("");
+    setFeedbackMsg(
+      "Ubusabe bwawe bwoherejwe neza ! Urashobora kurindira itangazo ry'abatsinze hano munsi."
     );
-  });
+  }
 
   return (
-    <main className="min-h-screen bg-gray-100 px-4 py-10">
+    <main className="min-h-screen bg-gray-100 px-4 py-8">
       <div className="mx-auto max-w-4xl space-y-8">
-        <section className="rounded-2xl bg-white p-8 shadow">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-bold uppercase tracking-wide text-blue-700">
-              AKAZI BURUNDI
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-6 shadow">
+          <div className="space-y-1">
+            <p className="text-xs font-bold uppercase tracking-wide text-blue-700">
+              AKAZI BURUNDI • ESPACE COMMUN
             </p>
-            <a
-              href="tel:+25762515736"
-              className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800 hover:bg-blue-100"
-            >
-              Contact Admin : Tel 62515736
-            </a>
+            <h1 className="text-2xl font-extrabold text-gray-900 sm:text-3xl">
+              Amahirwe y&apos;akazi n&apos;urutonde rw&apos;abatsinze
+            </h1>
+            <p className="text-sm text-gray-600">
+              Saba akazi ako kanya canke reba abatoranijwe ku rutonde ruri
+              munsi utiriwe usubira inyuma.
+            </p>
           </div>
 
-          <h1 className="mt-2 text-3xl font-extrabold text-gray-900 sm:text-4xl">
-            Connectez les talents et les opportunités au Burundi
-          </h1>
-
-          <p className="mt-4 text-base text-gray-600">
-            Trouvez des offres d&apos;emploi à Bujumbura, Gitega, Burunga,
-            Butanyerera, Buhumuza et partout au Burundi, ou publiez vos
-            opportunités en tant que recruteur.
-          </p>
-
-          <div className="mt-6 flex flex-wrap gap-4">
-            <Link
-              href="/inscription"
-              className="rounded-lg bg-blue-700 px-6 py-3 font-bold text-white hover:bg-blue-800"
-            >
-              Créer un compte
-            </Link>
-
+          <div className="flex flex-wrap gap-2">
             <Link
               href="/connexion"
-              className="rounded-lg border border-blue-700 px-6 py-3 font-bold text-blue-700 hover:bg-blue-50"
+              className="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800"
             >
-              Se connecter
+              Connexion / Inscription
             </Link>
-
             <a
               href="#recrutes"
-              className="rounded-lg border border-emerald-600 bg-emerald-50 px-5 py-3 font-bold text-emerald-800 hover:bg-emerald-100"
+              className="rounded-lg border border-emerald-700 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-800 hover:bg-emerald-100"
             >
-              Résultats / Candidats recrutés ({recrutes.length})
+              Abatsinze ({recrutes.length})
             </a>
           </div>
         </section>
 
-        {/* LISTE DES OFFRES */}
-        <section className="rounded-2xl bg-white p-6 shadow">
-          <div className="mb-4 flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
-            <h2 className="text-xl font-bold text-gray-900">
-              Dernières offres d&apos;emploi ({filteredOffres.length})
-            </h2>
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-              <select
-                value={selectedVille}
-                onChange={(e) => setSelectedVille(e.target.value)}
-                className="rounded-lg border bg-white px-3 py-2 text-sm text-gray-900"
-              >
-                {VILLES_BURUNDI.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={selectedContrat}
-                onChange={(e) => setSelectedContrat(e.target.value)}
-                className="rounded-lg border bg-white px-3 py-2 text-sm text-gray-900"
-              >
-                {TYPES_CONTRAT.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Rechercher poste, entreprise..."
-                className="w-full rounded-lg border px-3 py-2 text-sm text-gray-900 sm:w-56"
-              />
-            </div>
+        {feedbackMsg && (
+          <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm font-semibold text-blue-900 shadow-sm">
+            {feedbackMsg}
           </div>
+        )}
+
+        <section className="rounded-2xl bg-white p-6 shadow space-y-4">
+          <h2 className="text-xl font-bold text-gray-900">
+            Amatangazo y&apos;akazi ({offres.length})
+          </h2>
 
           {loading ? (
-            <p className="text-sm text-gray-600">Chargement des offres...</p>
-          ) : filteredOffres.length === 0 ? (
+            <p className="text-sm text-gray-600">Biriko birafunguka...</p>
+          ) : offres.length === 0 ? (
             <p className="text-sm text-gray-600">
-              Aucune offre d&apos;emploi disponible pour cette recherche.
+              Nta tangazo ry&apos;akazi rirashirwaho ubu.
             </p>
           ) : (
             <div className="space-y-4">
-              {filteredOffres.map((offre) => (
-                <div
-                  key={offre.id}
-                  className="flex flex-col justify-between gap-4 rounded-xl border p-5 sm:flex-row sm:items-center"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Link
-                        href={`/offres/${offre.id}`}
-                        className="text-lg font-bold text-blue-800 hover:underline"
-                      >
-                        <span className="font-semibold text-gray-700">
-                          Titre du poste :{" "}
-                        </span>
-                        {offre.titre}
-                      </Link>
-                      {offre.type_contrat && (
-                        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-                          {offre.type_contrat}
-                        </span>
-                      )}
+              {offres.map((offre) => {
+                const alreadyApplied = appliedOffreIds.includes(offre.id);
+                const isFormOpen = activeOffreId === offre.id;
+
+                return (
+                  <div
+                    key={offre.id}
+                    className="rounded-xl border border-gray-200 p-5 space-y-3"
+                  >
+                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-lg font-extrabold text-blue-800">
+                            {offre.titre}
+                          </h3>
+                          {offre.type_contrat && (
+                            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                              {offre.type_contrat}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm text-gray-800">
+                          <strong>Entreprise :</strong> {offre.entreprise} •{" "}
+                          <strong>Ville :</strong> {offre.ville || "Burundi"}
+                          {offre.created_at && (
+                            <> • {formatDateFr(offre.created_at)}</>
+                          )}
+                        </p>
+                        {offre.salaire && (
+                          <p className="text-sm font-semibold text-emerald-700">
+                            Salaire : {offre.salaire}
+                          </p>
+                        )}
+                        <p className="text-sm text-gray-700">
+                          {offre.description}
+                        </p>
+                      </div>
+
+                      <div className="shrink-0">
+                        {alreadyApplied ? (
+                          <span className="inline-block rounded-lg bg-emerald-100 px-4 py-2 text-xs font-bold text-emerald-800">
+                            Wamaze gusaba ✓
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveOffreId(isFormOpen ? null : offre.id)
+                            }
+                            className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-bold text-white hover:bg-blue-800"
+                          >
+                            {isFormOpen ? "Funga" : "Postuler ici"}
+                          </button>
+                        )}
+                      </div>
                     </div>
 
-                    <p className="text-sm text-gray-800">
-                      <span className="font-semibold text-gray-700">
-                        Entreprise :{" "}
-                      </span>
-                      {offre.entreprise}
-                    </p>
-                    <p className="text-sm text-gray-800">
-                      <span className="font-semibold text-gray-700">
-                        Ville :{" "}
-                      </span>
-                      {offre.ville || "Non précisée"}
-                      {offre.created_at && (
-                        <span className="ml-2 text-xs text-gray-500">
-                          • Publiée le {formatDateFr(offre.created_at)}
-                        </span>
-                      )}
-                    </p>
-                    {offre.salaire && (
-                      <p className="text-sm font-medium text-emerald-700">
-                        <span className="font-semibold text-gray-700">
-                          Salaire :{" "}
-                        </span>
-                        {offre.salaire}
-                      </p>
+                    {isFormOpen && !alreadyApplied && (
+                      <form
+                        onSubmit={(e) => handleQuickApply(e, offre.id)}
+                        className="mt-3 space-y-3 rounded-xl border border-blue-200 bg-blue-50/40 p-4"
+                      >
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <input
+                            type="text"
+                            required
+                            value={fullName}
+                            onChange={(e) => setFullName(e.target.value)}
+                            placeholder="Amazina yawe yose"
+                            className="rounded-lg border bg-white p-2.5 text-sm text-gray-900"
+                          />
+                          <input
+                            type="text"
+                            required
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                            placeholder="Téléphone (nk'akarorero: 62515736)"
+                            className="rounded-lg border bg-white p-2.5 text-sm text-gray-900"
+                          />
+                          <input
+                            type="text"
+                            required
+                            value={city}
+                            onChange={(e) => setCity(e.target.value)}
+                            placeholder="Ville / Province"
+                            className="rounded-lg border bg-white p-2.5 text-sm text-gray-900"
+                          />
+                          <input
+                            type="text"
+                            value={competences}
+                            onChange={(e) => setCompetences(e.target.value)}
+                            placeholder="Compétences (nk'akarorero: Web, Comptabilité)"
+                            className="rounded-lg border bg-white p-2.5 text-sm text-gray-900"
+                          />
+                        </div>
+
+                        <textarea
+                          rows={2}
+                          value={motivation}
+                          onChange={(e) => setMotivation(e.target.value)}
+                          placeholder="Ico uvuga ku busabe bwawe (facultatif)"
+                          className="w-full rounded-lg border bg-white p-2.5 text-sm text-gray-900"
+                        />
+
+                        <button
+                          type="submit"
+                          disabled={submitting}
+                          className="rounded-lg bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          {submitting
+                            ? "Biriko birungikwa..."
+                            : "Ohereza ubusabe"}
+                        </button>
+                      </form>
                     )}
-                    <p className="text-sm text-gray-700">
-                      <span className="font-semibold text-gray-700">
-                        Description :{" "}
-                      </span>
-                      {offre.description}
-                    </p>
                   </div>
-
-                  <div className="flex flex-col gap-2 sm:min-w-[145px]">
-                    <Link
-                      href={`/offres/${offre.id}`}
-                      className="rounded-lg bg-blue-700 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-blue-800"
-                    >
-                      Voir / Postuler
-                    </Link>
-
-                    <button
-                      type="button"
-                      onClick={() => handleShareWhatsApp(offre)}
-                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-center text-xs font-semibold text-white hover:bg-emerald-700"
-                    >
-                      WhatsApp
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleCopyOffre(offre)}
-                      className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-center text-xs font-semibold text-gray-700 hover:bg-gray-100"
-                    >
-                      {copiedId === offre.id ? "Lien copié !" : "Copier l'offre"}
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
 
-        {/* LISTE OFFICIELLE DES CANDIDATS RECRUTÉS */}
         <section
           id="recrutes"
-          className="rounded-2xl border-2 border-emerald-200 bg-white p-6 shadow"
+          className="rounded-2xl border-2 border-emerald-200 bg-white p-6 shadow space-y-4"
         >
-          <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                RÉSULTATS OFFICIELS • TRANSPARENCE
-              </p>
-              <h2 className="text-xl font-extrabold text-gray-900">
-                Liste des candidats recrutés ({recrutes.length})
-              </h2>
-              <p className="text-xs text-gray-600">
-                Vérifiez votre nom, votre numéro de référence dossier et le
-                poste attribué.
-              </p>
-            </div>
-
-            {recrutes.length > 0 && (
-              <input
-                type="text"
-                value={recruteSearch}
-                onChange={(e) => setRecruteSearch(e.target.value)}
-                placeholder="Rechercher mon nom ou Réf..."
-                className="w-full rounded-lg border px-3 py-2 text-sm text-gray-900 sm:w-64"
-              />
-            )}
+          <div>
+            <p className="text-xs font-bold uppercase text-emerald-700">
+              RÉSULTATS OFFICIELS
+            </p>
+            <h2 className="text-xl font-extrabold text-gray-900">
+              Liste des candidats recrutés ({recrutes.length})
+            </h2>
           </div>
 
-          {loading ? (
-            <p className="text-sm text-gray-600">
-              Chargement de la liste des recrutés...
-            </p>
-          ) : recrutes.length === 0 ? (
-            <div className="rounded-xl bg-gray-50 p-5 text-center text-sm text-gray-600">
-              Aucun résultat publié pour le moment. Les candidats sélectionnés
-              apparaîtront ici dès validation par l&apos;administration.
-            </div>
-          ) : filteredRecrutes.length === 0 ? (
-            <p className="text-sm text-gray-600">
-              Aucun candidat recruté ne correspond à votre recherche.
+          {recrutes.length === 0 ? (
+            <p className="rounded-xl bg-gray-50 p-4 text-sm text-gray-600">
+              Nta rutonde rw&apos;abatsinze ruratangazwa kuri uru rupapuro.
             </p>
           ) : (
             <div className="space-y-3">
-              {filteredRecrutes.map((rec) => {
-                const originalIndex = recrutes.findIndex(
-                  (item) => item.id === rec.id
-                );
-                const rankLabel = formatRankFr(originalIndex);
+              {recrutes.map((rec, idx) => {
                 const refCode = `AKZ-${rec.candidat_id
                   .slice(0, 5)
                   .toUpperCase()}`;
-
                 return (
                   <div
                     key={rec.id}
-                    className="flex flex-col justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/30 p-4 sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-2 rounded-xl border border-emerald-100 bg-emerald-50/30 p-4 sm:flex-row sm:items-center"
                   >
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-extrabold text-white">
-                          {rankLabel}
+                        <span className="rounded-lg bg-emerald-700 px-2.5 py-0.5 text-xs font-extrabold text-white">
+                          {formatRankFr(idx)}
                         </span>
-                        <p className="text-base font-extrabold text-gray-900">
+                        <span className="text-base font-extrabold text-gray-900">
                           {rec.full_name}
-                        </p>
-                        <span className="rounded border border-gray-300 bg-white px-2 py-0.5 font-mono text-xs font-semibold text-gray-700">
+                        </span>
+                        <span className="rounded border bg-white px-2 py-0.5 font-mono text-xs text-gray-700">
                           Réf : {refCode}
                         </span>
                       </div>
-
                       <p className="text-sm text-gray-800">
-                        <span className="font-semibold text-gray-700">
-                          Poste obtenu :{" "}
-                        </span>
-                        <span className="font-bold text-blue-800">
-                          {rec.poste_titre}
-                        </span>{" "}
-                        — {rec.entreprise}
+                        <strong>Poste :</strong> {rec.poste_titre} (
+                        {rec.entreprise})
                       </p>
-
                       <p className="text-xs text-gray-700">
-                        <strong>Ville / Province :</strong> {rec.city} •{" "}
-                        <strong>Téléphone :</strong> {rec.phone_masked} •{" "}
+                        <strong>Ville :</strong> {rec.city} •{" "}
+                        <strong>Tél :</strong> {rec.phone_masked} •{" "}
                         <strong>Compétences :</strong> {rec.competences}
                       </p>
                     </div>
 
-                    <span className="self-start rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 sm:self-center">
+                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
                       Recruté(e) ✓
                     </span>
                   </div>

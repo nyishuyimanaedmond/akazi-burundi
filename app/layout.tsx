@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "AKAZI BURUNDI — Emploi & Recrutement au Burundi",
   description:
-    "Plateforme burundaise de recherche d'emploi et de recrutement à Bujumbura, Gitega et dans toutes les provinces du Burundi.",
+    "Plateforme burundaise de recherche d'emploi et de recrutement au Burundi.",
 };
 
 export default function RootLayout({
@@ -16,8 +16,8 @@ export default function RootLayout({
   return (
     <html lang="fr">
       <body className="flex min-h-screen flex-col bg-gray-100 text-gray-900 antialiased">
-        <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+        <header className="sticky top-0 z-40 border-b border-gray-200 bg-white">
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3.5">
             <Link href="/" className="flex items-center gap-2">
               <span className="text-lg font-extrabold tracking-tight text-blue-800">
                 AKAZI BURUNDI
@@ -27,27 +27,18 @@ export default function RootLayout({
               </span>
             </Link>
 
-            <nav className="flex flex-wrap items-center gap-4 text-sm font-medium">
-              <Link href="/" className="text-gray-700 hover:text-blue-700">
-                Offres
+            <nav className="flex items-center gap-3 text-sm font-semibold">
+              <Link
+                href="/"
+                className="rounded-lg bg-blue-700 px-4 py-2 text-white hover:bg-blue-800"
+              >
+                Accueil
               </Link>
               <Link
-                href="/#recrutes"
-                className="text-gray-700 hover:text-blue-700"
+                href="/dashboard/admin"
+                className="rounded-lg border border-blue-700 px-4 py-2 text-blue-700 hover:bg-blue-50"
               >
-                Candidats recrutés
-              </Link>
-              <Link
-                href="/connexion"
-                className="text-gray-700 hover:text-blue-700"
-              >
-                Connexion
-              </Link>
-              <Link
-                href="/inscription"
-                className="rounded-lg bg-blue-700 px-3.5 py-1.5 font-semibold text-white hover:bg-blue-800"
-              >
-                Inscription
+                Admin
               </Link>
             </nav>
           </div>
@@ -55,17 +46,15 @@ export default function RootLayout({
 
         <div className="flex-1">{children}</div>
 
-        <footer className="border-t border-gray-200 bg-white py-6 text-center text-sm text-gray-600">
-          <div className="mx-auto max-w-5xl space-y-2 px-4">
-            <p className="font-bold text-gray-800">
-              AKAZI BURUNDI — Connecter les talents et les opportunités au
-              Burundi
+        <footer className="border-t border-gray-200 bg-white py-6 text-center text-sm text-gray-700">
+          <div className="mx-auto max-w-5xl space-y-1.5 px-4">
+            <p className="font-bold text-gray-900">
+              AKAZI BURUNDI — Emploi &amp; Recrutement au Burundi
             </p>
-            <p className="text-sm text-gray-700">
-              Développé au Burundi par{" "}
+            <p>
               <a
                 href="tel:+25762515736"
-                className="inline-block rounded-md bg-blue-50 px-2.5 py-0.5 font-bold text-blue-800 hover:bg-blue-100"
+                className="rounded-md bg-blue-50 px-2.5 py-0.5 font-bold text-blue-800 hover:bg-blue-100"
               >
                 Tel : 62515736
               </a>{" "}
@@ -73,7 +62,7 @@ export default function RootLayout({
               <span className="font-bold text-gray-900">
                 Edmond NYISHUYIMANA
               </span>{" "}
-              • © {new Date().getFullYear()}
+              • © 2026
             </p>
           </div>
         </footer>
