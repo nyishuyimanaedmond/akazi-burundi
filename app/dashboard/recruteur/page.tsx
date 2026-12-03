@@ -379,7 +379,7 @@ export default function RecruteurDashboardPage() {
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="space-y-1">
                         <p className="text-lg font-bold text-blue-800">
-                          <span className="text-gray-700 font-semibold">
+                          <span className="font-semibold text-gray-700">
                             Titre du poste :{" "}
                           </span>
                           {offre.titre}
@@ -448,7 +448,7 @@ export default function RecruteurDashboardPage() {
                               key={cand.id}
                               className="flex flex-col justify-between gap-3 rounded-lg border bg-gray-50 p-3.5 text-sm sm:flex-row sm:items-center"
                             >
-                              <div className="space-y-1">
+                              <div className="flex-1 space-y-1.5">
                                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-gray-900">
                                   <span>
                                     <strong className="text-gray-700">
@@ -473,11 +473,13 @@ export default function RecruteurDashboardPage() {
                                 </div>
 
                                 {cand.lettre_motivation && (
-                                  <div className="mt-1.5 rounded border bg-white px-3 py-2 text-xs text-gray-700">
-                                    <strong className="text-gray-600">
-                                      Lettre de motivation :{" "}
-                                    </strong>
-                                    &laquo; {cand.lettre_motivation} &raquo;
+                                  <div className="mt-2">
+                                    <p className="mb-1 text-xs font-bold uppercase tracking-wide text-gray-700">
+                                      Lettre de motivation
+                                    </p>
+                                    <p className="whitespace-pre-line rounded border bg-white px-3 py-2 text-xs text-gray-800">
+                                      {cand.lettre_motivation}
+                                    </p>
                                   </div>
                                 )}
                               </div>
