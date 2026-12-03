@@ -9,21 +9,46 @@ type OffreEmploi = {
   titre: string;
   entreprise: string;
   ville?: string;
+  type_contrat?: string | null;
+  salaire?: string | null;
   description: string;
   created_at?: string;
 };
+
+const VILLES_BURUNDI = [
+  "Toutes les villes",
+  "Bujumbura",
+  "Gitega",
+  "Burunga",
+  "Butanyerera",
+  "Buhumuza",
+];
+
+function formatDateFr(dateStr?: string) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("fr-FR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
 
 export default function HomePage() {
   const supabase = createClient();
   const [offres, setOffres] = useState<OffreEmploi[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedVille, setSelectedVille] = useState("Toutes les villes");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function loadPublicOffres() {
       const { data } = await supabase
         .from("offres_emploi")
-        .select("id, titre, entreprise, ville, description, created_at")
+        .select(
+          "id, titre, entreprise, ville, type_contrat, salaire, description, created_at"
+        )
         .order("created_at", { ascending: false });
 
       if (data) {
@@ -36,14 +61,21 @@ export default function HomePage() {
   }, [supabase]);
 
   const filteredOffres = offres.filter((offre) => {
+    const matchesVille =
+      selectedVille === "Toutes les villes" ||
+      (offre.ville ?? "").toLowerCase().includes(selectedVille.toLowerCase());
+
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return true;
-    return (
+    if (!q) return matchesVille;
+
+    const matchesQuery =
       offre.titre.toLowerCase().includes(q) ||
       offre.entreprise.toLowerCase().includes(q) ||
       (offre.ville ?? "").toLowerCase().includes(q) ||
-      offre.description.toLowerCase().includes(q)
-    );
+      (offre.type_contrat ?? "").toLowerCase().includes(q) ||
+      offre.description.toLowerCase().includes(q);
+
+    return matchesVille && matchesQuery;
   });
 
   return (
@@ -59,9 +91,9 @@ export default function HomePage() {
           </h1>
 
           <p className="mt-4 text-base text-gray-600">
-            Trouvez des offres d&apos;emploi à Bujumbura, Gitega, Burunga, Butanyerera, Buhumuza et
-            partout au Burundi, ou publiez vos opportunités en tant que
-            recruteur.
+            Trouvez des offres d&apos;emploi à Bujumbura, Gitega, Burunga,
+            Butanyerera, Buhumuza et partout au Burundi, ou publiez vos
+            opportunités en tant que recruteur.
           </p>
 
           <div className="mt-6 flex flex-wrap gap-4">
@@ -87,20 +119,34 @@ export default function HomePage() {
               Dernières offres d&apos;emploi ({filteredOffres.length})
             </h2>
 
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Rechercher poste, entreprise ou ville..."
-              className="w-full rounded-lg border px-3 py-2 text-sm text-gray-900 sm:w-72"
-            />
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <select
+                value={selectedVille}
+                onChange={(e) => setSelectedVille(e.target.value)}
+                className="rounded-lg border bg-white px-3 py-2 text-sm text-gray-900"
+              >
+                {VILLES_BURUNDI.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Rechercher poste, entreprise..."
+                className="w-full rounded-lg border px-3 py-2 text-sm text-gray-900 sm:w-64"
+              />
+            </div>
           </div>
 
           {loading ? (
             <p className="text-sm text-gray-600">Chargement des offres...</p>
           ) : filteredOffres.length === 0 ? (
             <p className="text-sm text-gray-600">
-              Aucune offre d&apos;emploi disponible pour le moment.
+              Aucune offre d&apos;emploi disponible pour cette recherche.
             </p>
           ) : (
             <div className="space-y-4">
@@ -110,12 +156,20 @@ export default function HomePage() {
                   className="flex flex-col justify-between gap-4 rounded-xl border p-5 sm:flex-row sm:items-center"
                 >
                   <div className="space-y-1">
-                    <p className="text-lg font-bold text-blue-800">
-                      <span className="font-semibold text-gray-700">
-                        Titre du poste :{" "}
-                      </span>
-                      {offre.titre}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-lg font-bold text-blue-800">
+                        <span className="font-semibold text-gray-700">
+                          Titre du poste :{" "}
+                        </span>
+                        {offre.titre}
+                      </p>
+                      {offre.type_contrat && (
+                        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                          {offre.type_contrat}
+                        </span>
+                      )}
+                    </div>
+
                     <p className="text-sm text-gray-800">
                       <span className="font-semibold text-gray-700">
                         Entreprise :{" "}
@@ -127,7 +181,20 @@ export default function HomePage() {
                         Ville :{" "}
                       </span>
                       {offre.ville || "Non précisée"}
+                      {offre.created_at && (
+                        <span className="ml-2 text-xs text-gray-500">
+                          • Publiée le {formatDateFr(offre.created_at)}
+                        </span>
+                      )}
                     </p>
+                    {offre.salaire && (
+                      <p className="text-sm font-medium text-emerald-700">
+                        <span className="font-semibold text-gray-700">
+                          Salaire :{" "}
+                        </span>
+                        {offre.salaire}
+                      </p>
+                    )}
                     <p className="text-sm text-gray-700">
                       <span className="font-semibold text-gray-700">
                         Description :{" "}

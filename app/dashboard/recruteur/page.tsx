@@ -18,6 +18,8 @@ type OffreEmploi = {
   titre: string;
   entreprise: string;
   ville: string;
+  type_contrat?: string | null;
+  salaire?: string | null;
   description: string;
   created_at?: string;
 };
@@ -36,6 +38,25 @@ type CandidatureRow = {
   } | null;
 };
 
+const CONTRAT_OPTIONS = [
+  "Temps plein",
+  "Stage",
+  "CDD",
+  "CDI",
+  "Mission / Freelance",
+];
+
+function formatDateFr(dateStr?: string) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("fr-FR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
 export default function RecruteurDashboardPage() {
   const router = useRouter();
   const supabase = createClient();
@@ -48,6 +69,8 @@ export default function RecruteurDashboardPage() {
   const [titre, setTitre] = useState("");
   const [entreprise, setEntreprise] = useState("");
   const [ville, setVille] = useState("Bujumbura");
+  const [typeContrat, setTypeContrat] = useState("Temps plein");
+  const [salaire, setSalaire] = useState("");
   const [description, setDescription] = useState("");
 
   // États pour la modification d'une offre existante
@@ -55,6 +78,8 @@ export default function RecruteurDashboardPage() {
   const [editTitre, setEditTitre] = useState("");
   const [editEntreprise, setEditEntreprise] = useState("");
   const [editVille, setEditVille] = useState("");
+  const [editTypeContrat, setEditTypeContrat] = useState("Temps plein");
+  const [editSalaire, setEditSalaire] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [savingEditId, setSavingEditId] = useState<string | null>(null);
 
@@ -67,7 +92,9 @@ export default function RecruteurDashboardPage() {
   async function loadRecruteurData(userId: string) {
     const { data: offresData, error: offresError } = await supabase
       .from("offres_emploi")
-      .select("id, recruteur_id, titre, entreprise, ville, description, created_at")
+      .select(
+        "id, recruteur_id, titre, entreprise, ville, type_contrat, salaire, description, created_at"
+      )
       .eq("recruteur_id", userId)
       .order("created_at", { ascending: false });
 
@@ -175,10 +202,12 @@ export default function RecruteurDashboardPage() {
 
     const { error } = await supabase.from("offres_emploi").insert({
       recruteur_id: profile.id,
-      titre,
-      entreprise,
+      titre: titre.trim(),
+      entreprise: entreprise.trim(),
       ville: ville.trim() || profile.city || "Bujumbura",
-      description,
+      type_contrat: typeContrat,
+      salaire: salaire.trim() || null,
+      description: description.trim(),
     });
 
     setSubmitting(false);
@@ -191,6 +220,8 @@ export default function RecruteurDashboardPage() {
     setTitre("");
     setEntreprise("");
     setVille(profile.city || "Bujumbura");
+    setTypeContrat("Temps plein");
+    setSalaire("");
     setDescription("");
     setStatusMsg("Offre d'emploi publiée avec succès !");
     await loadRecruteurData(profile.id);
@@ -201,6 +232,8 @@ export default function RecruteurDashboardPage() {
     setEditTitre(offre.titre);
     setEditEntreprise(offre.entreprise);
     setEditVille(offre.ville);
+    setEditTypeContrat(offre.type_contrat || "Temps plein");
+    setEditSalaire(offre.salaire || "");
     setEditDescription(offre.description);
     setStatusMsg("");
   }
@@ -209,7 +242,10 @@ export default function RecruteurDashboardPage() {
     setEditingOffreId(null);
   }
 
-  async function handleSaveEditOffre(e: FormEvent<HTMLFormElement>, offreId: string) {
+  async function handleSaveEditOffre(
+    e: FormEvent<HTMLFormElement>,
+    offreId: string
+  ) {
     e.preventDefault();
     if (!profile) return;
 
@@ -222,6 +258,8 @@ export default function RecruteurDashboardPage() {
         titre: editTitre.trim(),
         entreprise: editEntreprise.trim(),
         ville: editVille.trim() || profile.city || "Bujumbura",
+        type_contrat: editTypeContrat,
+        salaire: editSalaire.trim() || null,
         description: editDescription.trim(),
       })
       .eq("id", offreId);
@@ -374,7 +412,7 @@ export default function RecruteurDashboardPage() {
 
               <div>
                 <label className="mb-1 block font-medium text-gray-700">
-                  Ville
+                  Ville / Province
                 </label>
                 <input
                   type="text"
@@ -382,6 +420,38 @@ export default function RecruteurDashboardPage() {
                   value={ville}
                   onChange={(e) => setVille(e.target.value)}
                   placeholder="Ex : Bujumbura"
+                  className="w-full rounded-lg border p-3 text-gray-900"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block font-medium text-gray-700">
+                  Type de contrat
+                </label>
+                <select
+                  value={typeContrat}
+                  onChange={(e) => setTypeContrat(e.target.value)}
+                  className="w-full rounded-lg border bg-white p-3 text-gray-900"
+                >
+                  {CONTRAT_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-medium text-gray-700">
+                  Salaire (FBU) — facultatif
+                </label>
+                <input
+                  type="text"
+                  value={salaire}
+                  onChange={(e) => setSalaire(e.target.value)}
+                  placeholder="Ex : 450 000 FBU / mois ou À négocier"
                   className="w-full rounded-lg border p-3 text-gray-900"
                 />
               </div>
@@ -433,7 +503,7 @@ export default function RecruteurDashboardPage() {
                     {isEditing ? (
                       <form
                         onSubmit={(e) => handleSaveEditOffre(e, offre.id)}
-                        className="space-y-3 rounded-lg bg-blue-50/50 p-4 border border-blue-200"
+                        className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/50 p-4"
                       >
                         <p className="text-sm font-bold text-blue-900">
                           Modifier l&apos;offre d&apos;emploi
@@ -468,13 +538,47 @@ export default function RecruteurDashboardPage() {
 
                           <div>
                             <label className="mb-1 block text-xs font-semibold text-gray-700">
-                              Ville
+                              Ville / Province
                             </label>
                             <input
                               type="text"
                               required
                               value={editVille}
                               onChange={(e) => setEditVille(e.target.value)}
+                              className="w-full rounded-lg border bg-white p-2.5 text-sm text-gray-900"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-gray-700">
+                              Type de contrat
+                            </label>
+                            <select
+                              value={editTypeContrat}
+                              onChange={(e) =>
+                                setEditTypeContrat(e.target.value)
+                              }
+                              className="w-full rounded-lg border bg-white p-2.5 text-sm text-gray-900"
+                            >
+                              {CONTRAT_OPTIONS.map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-gray-700">
+                              Salaire (FBU)
+                            </label>
+                            <input
+                              type="text"
+                              value={editSalaire}
+                              onChange={(e) => setEditSalaire(e.target.value)}
+                              placeholder="Ex : 450 000 FBU / mois"
                               className="w-full rounded-lg border bg-white p-2.5 text-sm text-gray-900"
                             />
                           </div>
@@ -516,12 +620,20 @@ export default function RecruteurDashboardPage() {
                     ) : (
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="space-y-1">
-                          <p className="text-lg font-bold text-blue-800">
-                            <span className="font-semibold text-gray-700">
-                              Titre du poste :{" "}
-                            </span>
-                            {offre.titre}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-lg font-bold text-blue-800">
+                              <span className="font-semibold text-gray-700">
+                                Titre du poste :{" "}
+                              </span>
+                              {offre.titre}
+                            </p>
+                            {offre.type_contrat && (
+                              <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 border border-indigo-200">
+                                {offre.type_contrat}
+                              </span>
+                            )}
+                          </div>
+
                           <p className="text-sm text-gray-800">
                             <span className="font-semibold text-gray-700">
                               Entreprise :{" "}
@@ -533,7 +645,20 @@ export default function RecruteurDashboardPage() {
                               Ville :{" "}
                             </span>
                             {offre.ville}
+                            {offre.created_at && (
+                              <span className="ml-2 text-xs text-gray-500">
+                                • Publiée le {formatDateFr(offre.created_at)}
+                              </span>
+                            )}
                           </p>
+                          {offre.salaire && (
+                            <p className="text-sm text-emerald-700 font-medium">
+                              <span className="font-semibold text-gray-700">
+                                Salaire :{" "}
+                              </span>
+                              {offre.salaire}
+                            </p>
+                          )}
                           <p className="text-sm text-gray-700">
                             <span className="font-semibold text-gray-700">
                               Description :{" "}
@@ -602,20 +727,23 @@ export default function RecruteurDashboardPage() {
                                       Nom et Prénom :{" "}
                                     </strong>
                                     <span className="font-semibold">
-                                      {cand.candidat_profile?.full_name ?? "Non précisé"}
+                                      {cand.candidat_profile?.full_name ??
+                                        "Non précisé"}
                                     </span>
                                   </span>
                                   <span>
                                     <strong className="text-gray-700">
                                       Ville :{" "}
                                     </strong>
-                                    {cand.candidat_profile?.city ?? "Non précisée"}
+                                    {cand.candidat_profile?.city ??
+                                      "Non précisée"}
                                   </span>
                                   <span>
                                     <strong className="text-gray-700">
                                       Téléphone :{" "}
                                     </strong>
-                                    {cand.candidat_profile?.phone ?? "Non précisé"}
+                                    {cand.candidat_profile?.phone ??
+                                      "Non précisé"}
                                   </span>
                                 </div>
 
