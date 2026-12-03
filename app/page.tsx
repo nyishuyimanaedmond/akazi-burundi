@@ -24,6 +24,15 @@ const VILLES_BURUNDI = [
   "Buhumuza",
 ];
 
+const TYPES_CONTRAT = [
+  "Tous les contrats",
+  "Temps plein",
+  "Stage",
+  "CDD",
+  "CDI",
+  "Mission / Freelance",
+];
+
 function formatDateFr(dateStr?: string) {
   if (!dateStr) return "";
   const d = new Date(dateStr);
@@ -40,6 +49,7 @@ export default function HomePage() {
   const [offres, setOffres] = useState<OffreEmploi[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedVille, setSelectedVille] = useState("Toutes les villes");
+  const [selectedContrat, setSelectedContrat] = useState("Tous les contrats");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -106,8 +116,13 @@ export default function HomePage() {
       selectedVille === "Toutes les villes" ||
       (offre.ville ?? "").toLowerCase().includes(selectedVille.toLowerCase());
 
+    const matchesContrat =
+      selectedContrat === "Tous les contrats" ||
+      (offre.type_contrat ?? "").toLowerCase() ===
+        selectedContrat.toLowerCase();
+
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return matchesVille;
+    if (!q) return matchesVille && matchesContrat;
 
     const matchesQuery =
       offre.titre.toLowerCase().includes(q) ||
@@ -116,7 +131,7 @@ export default function HomePage() {
       (offre.type_contrat ?? "").toLowerCase().includes(q) ||
       offre.description.toLowerCase().includes(q);
 
-    return matchesVille && matchesQuery;
+    return matchesVille && matchesContrat && matchesQuery;
   });
 
   return (
@@ -155,12 +170,12 @@ export default function HomePage() {
         </section>
 
         <section className="rounded-2xl bg-white p-6 shadow">
-          <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="mb-4 flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
             <h2 className="text-xl font-bold text-gray-900">
               Dernières offres d&apos;emploi ({filteredOffres.length})
             </h2>
 
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               <select
                 value={selectedVille}
                 onChange={(e) => setSelectedVille(e.target.value)}
@@ -173,12 +188,24 @@ export default function HomePage() {
                 ))}
               </select>
 
+              <select
+                value={selectedContrat}
+                onChange={(e) => setSelectedContrat(e.target.value)}
+                className="rounded-lg border bg-white px-3 py-2 text-sm text-gray-900"
+              >
+                {TYPES_CONTRAT.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Rechercher poste, entreprise..."
-                className="w-full rounded-lg border px-3 py-2 text-sm text-gray-900 sm:w-64"
+                className="w-full rounded-lg border px-3 py-2 text-sm text-gray-900 sm:w-56"
               />
             </div>
           </div>
