@@ -1,44 +1,46 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { createClient } from "../../../utils/supabase/client";
 
-const ADMIN_EMAILS = ["nyishuyimanaedmond3@gmail.com"];
+const ADMIN_EMAIL = "nyishuyimanaedmond3@gmail.com";
 
-type OffreAdmin = {
-  id: string;
-  recruteur_id: string;
-  titre: string;
-  entreprise: string;
-  ville?: string;
-  type_contrat?: string | null;
-  salaire?: string | null;
-  description: string;
-  created_at?: string;
-};
-
-type CandidatureAdminRow = {
+type CandidatureRow = {
   id: string;
   offre_id: string;
   candidat_id: string;
-  lettre_motivation?: string | null;
   cv_url?: string | null;
+  lettre_motivation?: string | null;
   statut: string;
   publie_sur_accueil?: boolean | null;
+  rang?: number | null;
+  reference_dossier?: string | null;
   created_at?: string;
-  candidat_profile?: {
-    full_name: string | null;
-    phone: string | null;
-    city: string | null;
-    competences?: string | null;
-  } | null;
-  offre_info?: {
-    titre: string;
-    entreprise: string;
-    ville?: string;
-  } | null;
+};
+
+type ProfileInfo = {
+  id: string;
+  full_name?: string | null;
+  phone?: string | null;
+  city?: string | null;
+  competences?: string | null;
+};
+
+type OffreInfo = {
+  id: string;
+  titre: string;
+  entreprise: string;
+  ville?: string | null;
+};
+
+type EnrichedCandidature = CandidatureRow & {
+  candidat_nom: string;
+  candidat_tel: string;
+  candidat_ville: string;
+  candidat_competences: string;
+  offre_titre: string;
+  entreprise: string;
 };
 
 function formatDateFr(dateStr?: string) {
@@ -53,459 +55,621 @@ function formatDateFr(dateStr?: string) {
 }
 
 export default function AdminDashboardPage() {
-  const router = useRouter();
   const supabase = createClient();
 
-  const [isAuthorized, setIsAuthorized] = useState(false);
-  const [adminEmail, setAdminEmail] = useState("");
-  const [offres, setOffres] = useState<OffreAdmin[]>([]);
-  const [candidatures, setCandidatures] = useState<CandidatureAdminRow[]>([]);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [validating, setValidating] = useState(false);
-  const [statusMsg, setStatusMsg] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [loginEmail, setLoginEmail] = useState(ADMIN_EMAIL);
+  const [loginPassword, setLoginPassword] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState("");
 
-  async function loadAdminData() {
-    const [{ data: offresData, error: offresError }, { data: candData }] =
+  const [candidatures, setCandidatures] = useState<EnrichedCandidature[]>([]);
+  const [loadingData, setLoadingData] = useState(false);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("tous");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+
+  const isAdmin =
+    Boolean(userEmail) && userEmail!.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+
+  async function loadAllCandidatures() {
+    setLoadingData(true);
+    setNotice("");
+
+    const [{ data: candData, error: candError }, { data: profData }, { data: offreData }] =
       await Promise.all([
         supabase
-          .from("offres_emploi")
-          .select(
-            "id, recruteur_id, titre, entreprise, ville, type_contrat, salaire, description, created_at"
-          )
+          .from("candidatures")
+          .select("*")
           .order("created_at", { ascending: false }),
         supabase
-          .from("candidatures")
-          .select(
-            "id, offre_id, candidat_id, lettre_motivation, cv_url, statut, publie_sur_accueil, created_at"
-          )
-          .order("created_at", { ascending: true }),
+          .from("profiles")
+          .select("id, full_name, phone, city, competences"),
+        supabase
+          .from("offres_emploi")
+          .select("id, titre, entreprise, ville"),
       ]);
 
-    const listOffres = offresData ?? [];
-    if (offresError) {
-      setStatusMsg("Erreur chargement des offres : " + offresError.message);
-    } else {
-      setOffres(listOffres);
-    }
-
-    const rawCands = candData ?? [];
-    if (rawCands.length === 0) {
-      setCandidatures([]);
-      setSelectedIds([]);
+    if (candError) {
+      setNotice("Erreur de chargement des candidatures : " + candError.message);
+      setLoadingData(false);
       return;
     }
 
-    const candidatIds = Array.from(new Set(rawCands.map((c) => c.candidat_id)));
-    const { data: profilesData } = await supabase
-      .from("profiles")
-      .select("id, full_name, phone, city, competences")
-      .in("id", candidatIds);
+    const profileMap = new Map<string, ProfileInfo>();
+    (profData ?? []).forEach((p: ProfileInfo) => profileMap.set(p.id, p));
 
-    const profileMap = new Map(
-      (profilesData ?? []).map((p) => [p.id, p])
+    const offreMap = new Map<string, OffreInfo>();
+    (offreData ?? []).forEach((o: OffreInfo) => offreMap.set(o.id, o));
+
+    const merged: EnrichedCandidature[] = (candData ?? []).map(
+      (c: CandidatureRow) => {
+        const prof = profileMap.get(c.candidat_id);
+        const offre = offreMap.get(c.offre_id);
+        return {
+          ...c,
+          candidat_nom: prof?.full_name || "Candidat sans nom",
+          candidat_tel: prof?.phone || "Non renseigné",
+          candidat_ville: prof?.city || offre?.ville || "Burundi",
+          candidat_competences: prof?.competences || "",
+          offre_titre: offre?.titre || "Offre d'emploi",
+          entreprise: offre?.entreprise || "Entreprise",
+        };
+      }
     );
-    const offreMap = new Map(listOffres.map((o) => [o.id, o]));
 
-    const enriched: CandidatureAdminRow[] = rawCands.map((c) => ({
-      ...c,
-      candidat_profile: profileMap.get(c.candidat_id) ?? null,
-      offre_info: offreMap.get(c.offre_id) ?? null,
-    }));
-
-    setCandidatures(enriched);
-
-    // Pré-cocher ceux déjà sélectionnés ou acceptés
-    const alreadySelected = enriched
-      .filter((c) => c.statut === "acceptee" || c.publie_sur_accueil)
-      .map((c) => c.id);
-    setSelectedIds(alreadySelected);
+    setCandidatures(merged);
+    setLoadingData(false);
   }
 
   useEffect(() => {
-    async function initAdmin() {
-      setLoading(true);
-      setStatusMsg("");
+    async function initSession() {
+      const { data } = await supabase.auth.getUser();
+      const email = data?.user?.email ?? null;
+      setUserEmail(email);
+      setCheckingAuth(false);
 
-      const {
-        data: { user },
-        error,
-      } = await supabase.auth.getUser();
-
-      if (error || !user) {
-        router.push("/connexion");
-        return;
+      if (email && email.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+        await loadAllCandidatures();
       }
+    }
 
-      const email = (user.email ?? "").toLowerCase().trim();
-      const allowed = ADMIN_EMAILS.map((e) => e.toLowerCase().trim()).includes(
-        email
+    initSession();
+  }, [supabase]);
+
+  async function handleAdminLogin(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setAuthLoading(true);
+    setAuthError("");
+
+    if (loginEmail.trim().toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+      setAuthLoading(false);
+      setAuthError(
+        `Accès réservé exclusivement à ${ADMIN_EMAIL}.`
       );
-
-      if (!allowed) {
-        router.replace("/");
-        return;
-      }
-
-      setAdminEmail(email);
-      setIsAuthorized(true);
-      await loadAdminData();
-      setLoading(false);
-    }
-
-    initAdmin();
-  }, [router, supabase]);
-
-  function toggleSelection(candId: string) {
-    setSelectedIds((prev) =>
-      prev.includes(candId)
-        ? prev.filter((id) => id !== candId)
-        : [...prev, candId]
-    );
-  }
-
-  async function handleValiderSelection() {
-    setValidating(true);
-    setStatusMsg("");
-
-    const allIds = candidatures.map((c) => c.id);
-    const unselectedIds = allIds.filter((id) => !selectedIds.includes(id));
-
-    if (selectedIds.length > 0) {
-      const { error: errSel } = await supabase
-        .from("candidatures")
-        .update({ statut: "acceptee", publie_sur_accueil: true })
-        .in("id", selectedIds);
-
-      if (errSel) {
-        setValidating(false);
-        setStatusMsg("Erreur lors de la validation : " + errSel.message);
-        return;
-      }
-    }
-
-    if (unselectedIds.length > 0) {
-      const { error: errUnsel } = await supabase
-        .from("candidatures")
-        .update({ publie_sur_accueil: false })
-        .in("id", unselectedIds);
-
-      if (errUnsel) {
-        setValidating(false);
-        setStatusMsg("Erreur mise à jour liste : " + errUnsel.message);
-        return;
-      }
-    }
-
-    setValidating(false);
-    setStatusMsg(
-      `Liste validée avec succès ! ${selectedIds.length} candidat(s) recruté(s) sont maintenant affichés publiquement sur l'accueil.`
-    );
-    await loadAdminData();
-  }
-
-  async function handleDeleteOffre(offreId: string) {
-    const confirmed = window.confirm(
-      "Confirmer la suppression définitive de cette offre d'emploi ?"
-    );
-    if (!confirmed) return;
-
-    setDeletingId(offreId);
-    setStatusMsg("");
-
-    const { error } = await supabase
-      .from("offres_emploi")
-      .delete()
-      .eq("id", offreId);
-
-    setDeletingId(null);
-
-    if (error) {
-      setStatusMsg("Erreur lors de la suppression : " + error.message);
       return;
     }
 
-    setStatusMsg("Offre supprimée avec succès.");
-    await loadAdminData();
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: loginEmail.trim(),
+      password: loginPassword,
+    });
+
+    setAuthLoading(false);
+
+    if (error) {
+      setAuthError("Connexion refusée : " + error.message);
+      return;
+    }
+
+    const signedEmail = data?.user?.email ?? null;
+    setUserEmail(signedEmail);
+
+    if (signedEmail && signedEmail.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+      await loadAllCandidatures();
+    } else {
+      setAuthError(`Accès réservé à ${ADMIN_EMAIL}.`);
+    }
   }
 
-  const publishedCount = candidatures.filter(
-    (c) => c.publie_sur_accueil
-  ).length;
+  async function handleSignOut() {
+    await supabase.auth.signOut();
+    setUserEmail(null);
+    setCandidatures([]);
+  }
 
-  if (loading || !isAuthorized) {
+  async function handleUpdateStatut(
+    item: EnrichedCandidature,
+    nextStatut: "acceptee" | "refusee" | "en_attente"
+  ) {
+    if (!isAdmin) return;
+    setBusyId(item.id);
+    setNotice("");
+
+    const shouldPublish = nextStatut === "acceptee" ? item.publie_sur_accueil ?? false : false;
+    const refCode =
+      item.reference_dossier ||
+      `AKZ-${item.id.slice(0, 6).toUpperCase()}`;
+
+    const { error } = await supabase
+      .from("candidatures")
+      .update({
+        statut: nextStatut,
+        publie_sur_accueil: shouldPublish,
+        reference_dossier: refCode,
+      })
+      .eq("id", item.id);
+
+    setBusyId(null);
+
+    if (error) {
+      setNotice("Impossible de mettre à jour le statut : " + error.message);
+      return;
+    }
+
+    setCandidatures((prev) =>
+      prev.map((row) =>
+        row.id === item.id
+          ? {
+              ...row,
+              statut: nextStatut,
+              publie_sur_accueil: shouldPublish,
+              reference_dossier: refCode,
+            }
+          : row
+      )
+    );
+
+    setNotice(
+      nextStatut === "acceptee"
+        ? `Candidature de ${item.candidat_nom} acceptée.`
+        : `Candidature de ${item.candidat_nom} marquée comme refusée.`
+    );
+  }
+
+  async function handleTogglePublish(item: EnrichedCandidature) {
+    if (!isAdmin) return;
+    setBusyId(item.id);
+    setNotice("");
+
+    const nextPublished = !Boolean(item.publie_sur_accueil);
+    const nextStatut = nextPublished ? "acceptee" : item.statut;
+    const nextRang =
+      nextPublished && !item.rang
+        ? candidatures.filter((c) => c.publie_sur_accueil).length + 1
+        : item.rang ?? null;
+    const refCode =
+      item.reference_dossier ||
+      `AKZ-${item.id.slice(0, 6).toUpperCase()}`;
+
+    const { error } = await supabase
+      .from("candidatures")
+      .update({
+        statut: nextStatut,
+        publie_sur_accueil: nextPublished,
+        rang: nextRang,
+        reference_dossier: refCode,
+      })
+      .eq("id", item.id);
+
+    setBusyId(null);
+
+    if (error) {
+      setNotice("Erreur de publication sur l'accueil : " + error.message);
+      return;
+    }
+
+    setCandidatures((prev) =>
+      prev.map((row) =>
+        row.id === item.id
+          ? {
+              ...row,
+              statut: nextStatut,
+              publie_sur_accueil: nextPublished,
+              rang: nextRang,
+              reference_dossier: refCode,
+            }
+          : row
+      )
+    );
+
+    setNotice(
+      nextPublished
+        ? `${item.candidat_nom} est maintenant visible dans la liste officielle sur l'accueil.`
+        : `${item.candidat_nom} a été retiré de la liste officielle sur l'accueil.`
+    );
+  }
+
+  async function handleDeleteCandidature(item: EnrichedCandidature) {
+    if (!isAdmin) return;
+    setBusyId(item.id);
+    setNotice("");
+
+    const { error } = await supabase
+      .from("candidatures")
+      .delete()
+      .eq("id", item.id);
+
+    setBusyId(null);
+
+    if (error) {
+      setNotice("Erreur lors de la suppression : " + error.message);
+      return;
+    }
+
+    setCandidatures((prev) => prev.filter((row) => row.id !== item.id));
+    setNotice(`La candidature de ${item.candidat_nom} a été supprimée.`);
+  }
+
+  const filteredList = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return candidatures.filter((c) => {
+      const matchesStatus =
+        statusFilter === "tous" || c.statut === statusFilter;
+      const matchesQuery =
+        !q ||
+        c.candidat_nom.toLowerCase().includes(q) ||
+        c.candidat_tel.toLowerCase().includes(q) ||
+        c.offre_titre.toLowerCase().includes(q) ||
+        c.entreprise.toLowerCase().includes(q) ||
+        c.candidat_ville.toLowerCase().includes(q);
+      return matchesStatus && matchesQuery;
+    });
+  }, [candidatures, search, statusFilter]);
+
+  if (checkingAuth) {
     return (
-      <main className="min-h-screen flex items-center justify-center bg-gray-100 px-4">
-        <p className="font-medium text-gray-700">
+      <main className="mx-auto max-w-6xl px-4 py-10">
+        <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-600">
           Vérification des droits d&apos;administration...
-        </p>
+        </div>
       </main>
     );
   }
 
-  return (
-    <main className="min-h-screen bg-gray-100 px-4 py-8">
-      <div className="mx-auto max-w-5xl space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-6 shadow">
+  if (!isAdmin) {
+    return (
+      <main className="mx-auto max-w-lg px-4 py-10">
+        <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8 space-y-5">
           <div>
-            <p className="text-sm font-semibold text-blue-700">
-              AKAZI BURUNDI • SUPERVISION ADMIN
+            <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
+              ACCÈS PRIVÉ • ADMINISTRATEUR
             </p>
-            <h1 className="text-2xl font-bold text-gray-900">
-              Tableau de bord Administration
+            <h1 className="mt-1 text-2xl font-extrabold text-gray-900">
+              Espace Administrateur AKAZI BURUNDI
             </h1>
-            <p className="text-sm text-gray-600">
-              Connecté en tant qu&apos;administrateur ({adminEmail})
+            <p className="mt-1 text-sm text-gray-600">
+              Cette page est réservée à{" "}
+              <span className="font-semibold text-gray-800">
+                {ADMIN_EMAIL}
+              </span>{" "}
+              pour valider, refuser ou supprimer les candidatures.
+            </p>
+          </div>
+
+          {userEmail && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+              Connecté avec <strong>{userEmail}</strong> — ce compte
+              n&apos;est pas autorisé à gérer les validations.
+            </div>
+          )}
+
+          {authError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-medium text-red-900">
+              {authError}
+            </div>
+          )}
+
+          <form onSubmit={handleAdminLogin} className="space-y-4">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-gray-700">
+                E-mail administrateur
+              </label>
+              <input
+                type="email"
+                required
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-gray-700">
+                Mot de passe
+              </label>
+              <input
+                type="password"
+                required
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Votre mot de passe"
+                className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={authLoading}
+              className="w-full rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-50"
+            >
+              {authLoading ? "Connexion..." : "Se connecter en tant qu'Admin"}
+            </button>
+          </form>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs">
+            <Link
+              href="/inscription"
+              className="rounded-lg bg-emerald-600 px-3.5 py-2 font-semibold text-white hover:bg-emerald-700"
+            >
+              Créer un compte
+            </Link>
+            <Link
+              href="/"
+              className="font-semibold text-gray-600 hover:text-blue-700"
+            >
+              ← Retour à l&apos;accueil
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  const totalCount = candidatures.length;
+  const acceptedCount = candidatures.filter(
+    (c) => c.statut === "acceptee"
+  ).length;
+  const pendingCount = candidatures.filter(
+    (c) => c.statut === "en_attente"
+  ).length;
+  const publishedCount = candidatures.filter(
+    (c) => Boolean(c.publie_sur_accueil)
+  ).length;
+
+  return (
+    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
+      <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-blue-700">
+              ADMINISTRATION • {ADMIN_EMAIL}
+            </p>
+            <h1 className="mt-1 text-2xl font-extrabold text-gray-900 sm:text-3xl">
+              Gestion des candidatures déposées
+            </h1>
+            <p className="mt-1 text-sm text-gray-600">
+              Consultez toutes les candidatures reçues, acceptez ou refusez les
+              dossiers, publiez les retenus sur l&apos;accueil ou supprimez une
+              candidature.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2">
             <Link
-              href="/dashboard/recruteur"
-              className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+              href="/inscription"
+              className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
             >
-              Publier une offre
+              Créer un compte
             </Link>
-            <Link
-              href="/"
-              className="rounded-lg border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50"
+            <button
+              type="button"
+              onClick={loadAllCandidatures}
+              className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
             >
-              Voir l&apos;accueil
-            </Link>
+              Actualiser
+            </button>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+            >
+              Déconnexion
+            </button>
           </div>
-        </header>
+        </div>
 
-        {statusMsg && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-900 shadow-sm">
-            {statusMsg}
-          </div>
-        )}
-
-        <section className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl bg-white p-5 shadow">
-            <p className="text-xs font-bold uppercase text-gray-500">
-              Offres publiées
+        <div className="grid gap-3 sm:grid-cols-4">
+          <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+            <p className="text-xs font-semibold text-gray-500">
+              Total candidatures
             </p>
-            <p className="mt-2 text-3xl font-extrabold text-blue-800">
-              {offres.length}
-            </p>
-          </div>
-
-          <div className="rounded-2xl bg-white p-5 shadow">
-            <p className="text-xs font-bold uppercase text-gray-500">
-              Candidatures reçues
-            </p>
-            <p className="mt-2 text-3xl font-extrabold text-gray-900">
-              {candidatures.length}
+            <p className="mt-1 text-2xl font-extrabold text-gray-900">
+              {totalCount}
             </p>
           </div>
-
-          <div className="rounded-2xl bg-white p-5 shadow">
-            <p className="text-xs font-bold uppercase text-gray-500">
-              Recrutés publiés sur l&apos;accueil
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+            <p className="text-xs font-semibold text-amber-800">En attente</p>
+            <p className="mt-1 text-2xl font-extrabold text-amber-900">
+              {pendingCount}
             </p>
-            <p className="mt-2 text-3xl font-extrabold text-emerald-700">
+          </div>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+            <p className="text-xs font-semibold text-emerald-800">Acceptées</p>
+            <p className="mt-1 text-2xl font-extrabold text-emerald-900">
+              {acceptedCount}
+            </p>
+          </div>
+          <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4">
+            <p className="text-xs font-semibold text-blue-800">
+              Publiées accueil
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-blue-900">
               {publishedCount}
             </p>
           </div>
-        </section>
+        </div>
 
-        {/* SECTION SÉLECTION DES CANDIDATS À RECRUTER */}
-        <section className="rounded-2xl bg-white p-6 shadow space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-4">
-            <div>
-              <h2 className="text-xl font-bold text-gray-900">
-                Sélection des candidats pour le recrutement ({candidatures.length})
-              </h2>
-              <p className="text-xs text-gray-600">
-                Cliquez sur &laquo; Sélectionner &raquo; pour choisir les
-                candidats retenus, puis cliquez sur &laquo; Valider &raquo; en
-                bas pour publier la liste officielle sur l&apos;accueil.
-              </p>
-            </div>
-            <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-              {selectedIds.length} sélectionné(s)
-            </span>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Rechercher un candidat, téléphone, poste ou entreprise..."
+            className="rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 sm:col-span-2"
+          />
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900"
+          >
+            <option value="tous">Tous les statuts</option>
+            <option value="en_attente">En attente</option>
+            <option value="acceptee">Acceptée</option>
+            <option value="refusee">Refusée</option>
+          </select>
+        </div>
+      </section>
+
+      {notice && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm font-medium text-blue-950">
+          {notice}
+        </div>
+      )}
+
+      <section className="space-y-4">
+        {loadingData ? (
+          <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-600">
+            Chargement des candidatures déposées...
           </div>
-
-          {candidatures.length === 0 ? (
-            <p className="text-sm text-gray-600">
-              Aucune candidature reçue pour le moment.
-            </p>
-          ) : (
-            <>
-              <div className="space-y-3">
-                {candidatures.map((cand, index) => {
-                  const isSelected = selectedIds.includes(cand.id);
-                  const refCode = `AKZ-${cand.candidat_id
-                    .slice(0, 5)
-                    .toUpperCase()}`;
-
-                  return (
-                    <div
-                      key={cand.id}
-                      className={`flex flex-col justify-between gap-4 rounded-xl border p-4 transition sm:flex-row sm:items-center ${
-                        isSelected
-                          ? "border-emerald-500 bg-emerald-50/40"
-                          : "border-gray-200 bg-white"
-                      }`}
-                    >
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded bg-gray-800 px-2 py-0.5 text-xs font-bold text-white">
-                            #{index + 1}
-                          </span>
-                          <p className="text-base font-bold text-gray-900">
-                            {cand.candidat_profile?.full_name ||
-                              "Candidat sans nom"}
-                          </p>
-                          <span className="rounded border border-gray-300 bg-gray-100 px-2 py-0.5 text-[11px] font-mono font-semibold text-gray-700">
-                            Réf : {refCode}
-                          </span>
-                          {cand.publie_sur_accueil && (
-                            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                              Publié sur l&apos;accueil
-                            </span>
-                          )}
-                        </div>
-
-                        <p className="text-xs text-gray-700">
-                          <strong>Poste demandé :</strong>{" "}
-                          <span className="font-semibold text-blue-800">
-                            {cand.offre_info?.titre || "Offre"}
-                          </span>{" "}
-                          ({cand.offre_info?.entreprise || "Entreprise"})
-                        </p>
-
-                        <p className="text-xs text-gray-700">
-                          <strong>Ville :</strong>{" "}
-                          {cand.candidat_profile?.city || "Non précisée"} •{" "}
-                          <strong>Téléphone :</strong>{" "}
-                          {cand.candidat_profile?.phone || "Non précisé"}
-                        </p>
-
-                        {cand.candidat_profile?.competences && (
-                          <p className="text-xs text-gray-700">
-                            <strong>Compétences :</strong>{" "}
-                            {cand.candidat_profile.competences}
-                          </p>
-                        )}
-
-                        {cand.cv_url && (
-                          <p className="text-xs">
-                            <a
-                              href={cand.cv_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="font-semibold text-blue-700 underline"
-                            >
-                              Ouvrir CV / Portfolio
-                            </a>
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => toggleSelection(cand.id)}
-                          className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
-                            isSelected
-                              ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                              : "border border-blue-700 bg-white text-blue-700 hover:bg-blue-50"
-                          }`}
-                        >
-                          {isSelected ? "Sélectionné ✓" : "Sélectionner"}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-4">
-                <p className="text-xs text-gray-600">
-                  Les candidats validés apparaîtront immédiatement sur la page
-                  d&apos;accueil avec leur rang (1er, 2e, 3e...) et leurs
-                  identifiants.
-                </p>
-
-                <button
-                  type="button"
-                  disabled={validating}
-                  onClick={handleValiderSelection}
-                  className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-extrabold text-white shadow hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  {validating
-                    ? "Validation en cours..."
-                    : `Valider la liste (${selectedIds.length})`}
-                </button>
-              </div>
-            </>
-          )}
-        </section>
-
-        {/* SECTION GESTION DES OFFRES */}
-        <section className="rounded-2xl bg-white p-6 shadow">
-          <h2 className="mb-4 text-xl font-bold text-gray-900">
-            Toutes les offres d&apos;emploi ({offres.length})
-          </h2>
-
-          {offres.length === 0 ? (
-            <p className="text-sm text-gray-600">
-              Aucune offre d&apos;emploi enregistrée.
-            </p>
-          ) : (
-            <div className="space-y-4">
-              {offres.map((offre) => (
-                <div
-                  key={offre.id}
-                  className="flex flex-col justify-between gap-3 rounded-xl border p-4 sm:flex-row sm:items-center"
-                >
+        ) : filteredList.length === 0 ? (
+          <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-600">
+            Aucune candidature trouvée pour le moment.
+          </div>
+        ) : (
+          filteredList.map((item) => {
+            const isBusy = busyId === item.id;
+            return (
+              <article
+                key={item.id}
+                className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm space-y-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Link
-                        href={`/offres/${offre.id}`}
-                        className="text-base font-bold text-blue-800 hover:underline"
+                      <h2 className="text-lg font-bold text-gray-900">
+                        {item.candidat_nom}
+                      </h2>
+                      <span
+                        className={`rounded-full px-3 py-0.5 text-xs font-semibold ${
+                          item.statut === "acceptee"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : item.statut === "refusee"
+                              ? "bg-red-100 text-red-800"
+                              : "bg-amber-100 text-amber-800"
+                        }`}
                       >
-                        {offre.titre}
-                      </Link>
-                      {offre.type_contrat && (
-                        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-                          {offre.type_contrat}
+                        {item.statut === "acceptee"
+                          ? "Acceptée"
+                          : item.statut === "refusee"
+                            ? "Refusée"
+                            : "En attente"}
+                      </span>
+                      {item.publie_sur_accueil && (
+                        <span className="rounded-full bg-blue-100 px-3 py-0.5 text-xs font-semibold text-blue-800">
+                          Publiée sur l&apos;accueil
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-gray-700">
-                      <strong>Entreprise :</strong> {offre.entreprise} •{" "}
-                      <strong>Ville :</strong> {offre.ville || "Non précisée"}
-                      {offre.created_at && (
-                        <> • {formatDateFr(offre.created_at)}</>
-                      )}
+
+                    <p className="text-xs text-gray-600">
+                      Poste :{" "}
+                      <strong className="text-gray-800">
+                        {item.offre_titre}
+                      </strong>{" "}
+                      • Entreprise :{" "}
+                      <strong className="text-gray-800">
+                        {item.entreprise}
+                      </strong>{" "}
+                      • Ville : {item.candidat_ville}
                     </p>
-                    {offre.salaire && (
-                      <p className="text-xs font-semibold text-emerald-700">
-                        Salaire : {offre.salaire}
-                      </p>
-                    )}
-                    <p className="text-xs text-gray-600">{offre.description}</p>
+                    <p className="text-xs text-gray-600">
+                      Téléphone :{" "}
+                      <strong className="text-gray-800">
+                        {item.candidat_tel}
+                      </strong>
+                      {item.created_at
+                        ? ` • Déposée le ${formatDateFr(item.created_at)}`
+                        : ""}
+                    </p>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={deletingId === offre.id}
-                    onClick={() => handleDeleteOffre(offre.id)}
-                    className="rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-                  >
-                    {deletingId === offre.id ? "Suppression..." : "Supprimer"}
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleUpdateStatut(item, "acceptee")}
+                      className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      Accepter
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleUpdateStatut(item, "refusee")}
+                      className="rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                    >
+                      Refuser
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleTogglePublish(item)}
+                      className="rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+                    >
+                      {item.publie_sur_accueil
+                        ? "Retirer de l'accueil"
+                        : "Publier sur l'accueil"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleDeleteCandidature(item)}
+                      className="rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                    >
+                      Supprimer
+                    </button>
+                  </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+
+                {item.candidat_competences && (
+                  <p className="text-xs text-gray-700">
+                    <strong className="text-gray-900">Compétences :</strong>{" "}
+                    {item.candidat_competences}
+                  </p>
+                )}
+
+                {item.lettre_motivation && (
+                  <div className="rounded-xl bg-gray-50 p-3.5 text-xs leading-relaxed text-gray-700">
+                    <strong className="block text-gray-900 mb-1">
+                      Lettre de motivation :
+                    </strong>
+                    <p className="whitespace-pre-line">
+                      {item.lettre_motivation}
+                    </p>
+                  </div>
+                )}
+
+                {item.cv_url && (
+                  <div>
+                    <a
+                      href={item.cv_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block text-xs font-semibold text-blue-700 underline hover:text-blue-900"
+                    >
+                      Consulter le CV / lien joint →
+                    </a>
+                  </div>
+                )}
+              </article>
+            );
+          })
+        )}
+      </section>
     </main>
   );
 }
