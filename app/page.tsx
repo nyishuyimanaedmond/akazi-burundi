@@ -71,11 +71,15 @@ export default function HomePage() {
     loadPublicOffres();
   }, [supabase]);
 
+  function getOffreUrl(offreId: string) {
+    if (typeof window !== "undefined") {
+      return `${window.location.origin}/offres/${offreId}`;
+    }
+    return `https://akazi-burundi.vercel.app/offres/${offreId}`;
+  }
+
   function handleShareWhatsApp(offre: OffreEmploi) {
-    const shareUrl =
-      typeof window !== "undefined"
-        ? window.location.origin
-        : "https://akazi-burundi.vercel.app";
+    const shareUrl = getOffreUrl(offre.id);
 
     const message = [
       `*AKAZI BURUNDI — Offre d'emploi*`,
@@ -85,7 +89,7 @@ export default function HomePage() {
       offre.type_contrat ? `• *Contrat :* ${offre.type_contrat}` : "",
       offre.salaire ? `• *Salaire :* ${offre.salaire}` : "",
       ``,
-      `Postulez ici : ${shareUrl}`,
+      `Voir l'offre et postuler : ${shareUrl}`,
     ]
       .filter(Boolean)
       .join("\n");
@@ -95,12 +99,8 @@ export default function HomePage() {
   }
 
   async function handleCopyOffre(offre: OffreEmploi) {
-    const shareUrl =
-      typeof window !== "undefined"
-        ? window.location.origin
-        : "https://akazi-burundi.vercel.app";
-
-    const text = `${offre.titre} chez ${offre.entreprise} (${offre.ville || "Burundi"}) — Postulez sur AKAZI BURUNDI : ${shareUrl}`;
+    const shareUrl = getOffreUrl(offre.id);
+    const text = `${offre.titre} chez ${offre.entreprise} (${offre.ville || "Burundi"}) — Voir l'offre sur AKAZI BURUNDI : ${shareUrl}`;
 
     try {
       await navigator.clipboard.writeText(text);
@@ -225,12 +225,15 @@ export default function HomePage() {
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-lg font-bold text-blue-800">
+                      <Link
+                        href={`/offres/${offre.id}`}
+                        className="text-lg font-bold text-blue-800 hover:underline"
+                      >
                         <span className="font-semibold text-gray-700">
                           Titre du poste :{" "}
                         </span>
                         {offre.titre}
-                      </p>
+                      </Link>
                       {offre.type_contrat && (
                         <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
                           {offre.type_contrat}
@@ -273,10 +276,10 @@ export default function HomePage() {
 
                   <div className="flex flex-col gap-2 sm:min-w-[145px]">
                     <Link
-                      href="/connexion"
+                      href={`/offres/${offre.id}`}
                       className="rounded-lg bg-blue-700 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-blue-800"
                     >
-                      Postuler
+                      Voir / Postuler
                     </Link>
 
                     <button
