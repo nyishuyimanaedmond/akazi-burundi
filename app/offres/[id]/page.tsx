@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "../../../utils/supabase/client";
@@ -17,6 +17,13 @@ type OffreDetail = {
   created_at?: string;
 };
 
+type ExistingCandidature = {
+  id: string;
+  statut: string;
+  lettre_motivation?: string | null;
+  cv_url?: string | null;
+};
+
 function formatDateFr(dateStr?: string) {
   if (!dateStr) return "";
   const d = new Date(dateStr);
@@ -28,6 +35,13 @@ function formatDateFr(dateStr?: string) {
   });
 }
 
+function normalizeUrl(url: string): string | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 export default function OffreDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -36,7 +50,19 @@ export default function OffreDetailPage() {
   const offreId = typeof params?.id === "string" ? params.id : "";
 
   const [offre, setOffre] = useState<OffreDetail | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [existingCand, setExistingCand] = useState<ExistingCandidature | null>(
+    null
+  );
+
+  // Formulaire de candidature directe
+  const [showApplyForm, setShowApplyForm] = useState(false);
+  const [cvUrl, setCvUrl] = useState("");
+  const [motivation, setMotivation] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [statusMsg, setStatusMsg] = useState("");
+
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -63,13 +89,28 @@ export default function OffreDetailPage() {
       }
 
       if (authData?.user) {
-        const { data: profileData } = await supabase
-          .from("profiles")
-          .select("role")
-          .eq("id", authData.user.id)
-          .maybeSingle();
+        const uid = authData.user.id;
+        setUserId(uid);
+
+        const [{ data: profileData }, { data: candData }] = await Promise.all([
+          supabase
+            .from("profiles")
+            .select("role")
+            .eq("id", uid)
+            .maybeSingle(),
+          supabase
+            .from("candidatures")
+            .select("id, statut, lettre_motivation, cv_url")
+            .eq("offre_id", offreId)
+            .eq("candidat_id", uid)
+            .maybeSingle(),
+        ]);
+
         if (profileData?.role) {
           setUserRole(profileData.role);
+        }
+        if (candData) {
+          setExistingCand(candData);
         }
       }
 
@@ -78,6 +119,41 @@ export default function OffreDetailPage() {
 
     loadData();
   }, [offreId, supabase]);
+
+  async function handleDirectPostuler(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!userId || !offre) return;
+
+    setSubmitting(true);
+    setStatusMsg("");
+
+    const payload = {
+      offre_id: offre.id,
+      candidat_id: userId,
+      lettre_motivation: motivation.trim() || null,
+      cv_url: normalizeUrl(cvUrl),
+      statut: "en_attente",
+    };
+
+    const { data, error } = await supabase
+      .from("candidatures")
+      .insert(payload)
+      .select("id, statut, lettre_motivation, cv_url")
+      .single();
+
+    setSubmitting(false);
+
+    if (error) {
+      setStatusMsg("Erreur lors de l'envoi de votre candidature : " + error.message);
+      return;
+    }
+
+    setExistingCand(data);
+    setShowApplyForm(false);
+    setCvUrl("");
+    setMotivation("");
+    setStatusMsg("Votre candidature a été envoyée avec succès !");
+  }
 
   function getOfferUrl() {
     if (typeof window !== "undefined") {
@@ -155,14 +231,29 @@ export default function OffreDetailPage() {
   return (
     <main className="min-h-screen bg-gray-100 px-4 py-10">
       <div className="mx-auto max-w-3xl space-y-6">
-        <div>
+        <div className="flex items-center justify-between">
           <Link
             href="/"
             className="text-sm font-semibold text-blue-700 hover:underline"
           >
             ← Retour aux offres d&apos;emploi
           </Link>
+
+          {userRole === "candidat" && (
+            <Link
+              href="/dashboard/candidat"
+              className="text-sm font-semibold text-gray-700 hover:text-blue-700"
+            >
+              Mon espace candidat →
+            </Link>
+          )}
         </div>
+
+        {statusMsg && (
+          <div className="rounded-xl bg-blue-50 p-4 text-sm font-medium text-blue-900 shadow-sm">
+            {statusMsg}
+          </div>
+        )}
 
         <article className="rounded-2xl bg-white p-8 shadow space-y-6">
           <div className="border-b pb-5 space-y-3">
@@ -211,16 +302,120 @@ export default function OffreDetailPage() {
             </p>
           </div>
 
+          {existingCand && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-bold text-emerald-900">
+                  Vous avez déjà postulé à cette offre
+                </p>
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                    existingCand.statut === "acceptee"
+                      ? "bg-green-200 text-green-900"
+                      : existingCand.statut === "refusee"
+                        ? "bg-red-200 text-red-900"
+                        : "bg-yellow-200 text-yellow-900"
+                  }`}
+                >
+                  {existingCand.statut === "acceptee"
+                    ? "Acceptée"
+                    : existingCand.statut === "refusee"
+                      ? "Refusée"
+                      : "En attente"}
+                </span>
+              </div>
+              <p className="text-xs text-gray-700">
+                Vous pouvez suivre ou modifier votre candidature depuis votre{" "}
+                <Link
+                  href="/dashboard/candidat"
+                  className="font-semibold text-blue-700 underline"
+                >
+                  espace candidat
+                </Link>
+                .
+              </p>
+            </div>
+          )}
+
+          {showApplyForm && userRole === "candidat" && !existingCand && (
+            <form
+              onSubmit={handleDirectPostuler}
+              className="space-y-4 rounded-xl border border-blue-200 bg-blue-50/40 p-5"
+            >
+              <p className="text-sm font-bold text-blue-900">
+                Envoyer ma candidature pour : {offre.titre}
+              </p>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-gray-700">
+                  Lien CV / Portfolio (Google Drive, GitHub, LinkedIn...) —
+                  facultatif
+                </label>
+                <input
+                  type="text"
+                  value={cvUrl}
+                  onChange={(e) => setCvUrl(e.target.value)}
+                  placeholder="https://drive.google.com/... ou https://github.com/..."
+                  className="w-full rounded-lg border bg-white p-2.5 text-sm text-gray-900"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-gray-700">
+                  Lettre de motivation (facultatif)
+                </label>
+                <textarea
+                  rows={4}
+                  value={motivation}
+                  onChange={(e) => setMotivation(e.target.value)}
+                  placeholder="Expliquez brièvement votre motivation et vos compétences pour ce poste..."
+                  className="w-full rounded-lg border bg-white p-2.5 text-sm text-gray-900"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+                >
+                  {submitting
+                    ? "Envoi en cours..."
+                    : "Confirmer ma candidature"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowApplyForm(false)}
+                  className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-100"
+                >
+                  Annuler
+                </button>
+              </div>
+            </form>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-6">
             <div className="flex flex-wrap gap-3">
               {userRole === "candidat" ? (
-                <button
-                  type="button"
-                  onClick={() => router.push("/dashboard/candidat")}
-                  className="rounded-lg bg-blue-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-blue-800"
-                >
-                  Postuler depuis mon espace candidat
-                </button>
+                existingCand ? (
+                  <button
+                    type="button"
+                    onClick={() => router.push("/dashboard/candidat")}
+                    className="rounded-lg bg-gray-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-800"
+                  >
+                    Gérer ma candidature
+                  </button>
+                ) : (
+                  !showApplyForm && (
+                    <button
+                      type="button"
+                      onClick={() => setShowApplyForm(true)}
+                      className="rounded-lg bg-blue-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-blue-800"
+                    >
+                      Postuler maintenant
+                    </button>
+                  )
+                )
               ) : userRole === "recruteur" ? (
                 <Link
                   href="/dashboard/recruteur"

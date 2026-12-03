@@ -1,70 +1,73 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AKAZI BURUNDI — Emplois, Stages & Opportunités au Burundi",
+  title: "AKAZI BURUNDI — Emploi & Recrutement au Burundi",
   description:
-    "Plateforme d'emploi et de recrutement au Burundi : Bujumbura, Gitega, Burunga, Butanyerera et Buhumuza.",
+    "Plateforme burundaise de recherche d'emploi et de recrutement à Bujumbura, Gitega et dans toutes les provinces du Burundi.",
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{
-  children: ReactNode;
+  children: React.ReactNode;
 }>) {
   return (
     <html lang="fr">
       <body className="flex min-h-screen flex-col bg-gray-100 text-gray-900 antialiased">
-        <nav className="sticky top-0 z-30 border-b bg-white/95 backdrop-blur">
+        <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-            <Link
-              href="/"
-              className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-blue-800"
-            >
-              <span>AKAZI BURUNDI</span>
-              <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200">
+            <Link href="/" className="flex items-center gap-2">
+              <span className="text-lg font-extrabold tracking-tight text-blue-800">
+                AKAZI BURUNDI
+              </span>
+              <span className="rounded bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-800">
                 .BI
               </span>
             </Link>
 
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-sm font-semibold">
-              <Link
-                href="/"
-                className="rounded-lg px-3 py-1.5 text-gray-700 hover:bg-gray-100 hover:text-blue-800"
-              >
+            <nav className="flex flex-wrap items-center gap-4 text-sm font-medium">
+              <Link href="/" className="text-gray-700 hover:text-blue-700">
                 Offres
               </Link>
               <Link
                 href="/connexion"
-                className="rounded-lg px-3 py-1.5 text-blue-700 hover:bg-blue-50"
+                className="text-gray-700 hover:text-blue-700"
               >
                 Connexion
               </Link>
               <Link
                 href="/inscription"
-                className="rounded-lg bg-blue-700 px-3.5 py-1.5 text-white hover:bg-blue-800"
+                className="rounded-lg bg-blue-700 px-3.5 py-1.5 font-semibold text-white hover:bg-blue-800"
               >
                 Inscription
               </Link>
-            </div>
+            </nav>
           </div>
-        </nav>
+        </header>
 
         <div className="flex-1">{children}</div>
 
-        <footer className="border-t bg-white">
-          <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 py-5 text-center text-xs text-gray-600 sm:flex-row sm:text-left">
-            <p>
-              <strong className="text-gray-800">AKAZI BURUNDI</strong> —
-              Connecter les talents au Burundi (Bujumbura, Gitega, Burunga,
-              Butanyerera, Buhumuza).
+        <footer className="border-t border-gray-200 bg-white py-6 text-center text-xs text-gray-500">
+          <div className="mx-auto max-w-5xl px-4 space-y-1">
+            <p className="font-semibold text-gray-700">
+              AKAZI BURUNDI — Connecter les talents et les opportunités au
+              Burundi
             </p>
             <p>
-              Réalisé par{" "}
-              <strong className="text-gray-800">Edmond NYISHUYIMANA</strong> •
-              © 2026
+              Développé au Burundi par{" "}
+              <a
+                href="tel:+25762515736"
+                className="font-semibold text-blue-700 hover:underline"
+              >
+                Tel : +257 62 51 57 36
+              </a>{" "}
+              •{" "}
+              <span className="font-semibold text-gray-700">
+                Edmond NYISHUYIMANA
+              </span>{" "}
+              • © {new Date().getFullYear()}
             </p>
           </div>
         </footer>
