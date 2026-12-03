@@ -43,10 +43,21 @@ export default function RecruteurDashboardPage() {
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [offres, setOffres] = useState<OffreEmploi[]>([]);
   const [candidatures, setCandidatures] = useState<CandidatureRow[]>([]);
+
+  // Formulaire de création
   const [titre, setTitre] = useState("");
   const [entreprise, setEntreprise] = useState("");
   const [ville, setVille] = useState("Bujumbura");
   const [description, setDescription] = useState("");
+
+  // États pour la modification d'une offre existante
+  const [editingOffreId, setEditingOffreId] = useState<string | null>(null);
+  const [editTitre, setEditTitre] = useState("");
+  const [editEntreprise, setEditEntreprise] = useState("");
+  const [editVille, setEditVille] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [savingEditId, setSavingEditId] = useState<string | null>(null);
+
   const [statusMsg, setStatusMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -182,6 +193,48 @@ export default function RecruteurDashboardPage() {
     setVille(profile.city || "Bujumbura");
     setDescription("");
     setStatusMsg("Offre d'emploi publiée avec succès !");
+    await loadRecruteurData(profile.id);
+  }
+
+  function startEditOffre(offre: OffreEmploi) {
+    setEditingOffreId(offre.id);
+    setEditTitre(offre.titre);
+    setEditEntreprise(offre.entreprise);
+    setEditVille(offre.ville);
+    setEditDescription(offre.description);
+    setStatusMsg("");
+  }
+
+  function cancelEditOffre() {
+    setEditingOffreId(null);
+  }
+
+  async function handleSaveEditOffre(e: FormEvent<HTMLFormElement>, offreId: string) {
+    e.preventDefault();
+    if (!profile) return;
+
+    setSavingEditId(offreId);
+    setStatusMsg("");
+
+    const { error } = await supabase
+      .from("offres_emploi")
+      .update({
+        titre: editTitre.trim(),
+        entreprise: editEntreprise.trim(),
+        ville: editVille.trim() || profile.city || "Bujumbura",
+        description: editDescription.trim(),
+      })
+      .eq("id", offreId);
+
+    setSavingEditId(null);
+
+    if (error) {
+      setStatusMsg("Erreur lors de la modification : " + error.message);
+      return;
+    }
+
+    setEditingOffreId(null);
+    setStatusMsg("Offre modifiée avec succès !");
     await loadRecruteurData(profile.id);
   }
 
@@ -373,54 +426,148 @@ export default function RecruteurDashboardPage() {
                 const offreCandidatures = candidatures.filter(
                   (c) => c.offre_id === offre.id
                 );
+                const isEditing = editingOffreId === offre.id;
 
                 return (
                   <div key={offre.id} className="rounded-xl border p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="space-y-1">
-                        <p className="text-lg font-bold text-blue-800">
-                          <span className="font-semibold text-gray-700">
-                            Titre du poste :{" "}
-                          </span>
-                          {offre.titre}
+                    {isEditing ? (
+                      <form
+                        onSubmit={(e) => handleSaveEditOffre(e, offre.id)}
+                        className="space-y-3 rounded-lg bg-blue-50/50 p-4 border border-blue-200"
+                      >
+                        <p className="text-sm font-bold text-blue-900">
+                          Modifier l&apos;offre d&apos;emploi
                         </p>
-                        <p className="text-sm text-gray-800">
-                          <span className="font-semibold text-gray-700">
-                            Entreprise :{" "}
-                          </span>
-                          {offre.entreprise}
-                        </p>
-                        <p className="text-sm text-gray-800">
-                          <span className="font-semibold text-gray-700">
-                            Ville :{" "}
-                          </span>
-                          {offre.ville}
-                        </p>
-                        <p className="text-sm text-gray-700">
-                          <span className="font-semibold text-gray-700">
-                            Description :{" "}
-                          </span>
-                          {offre.description}
-                        </p>
-                      </div>
 
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-800">
-                          {offreCandidatures.length} candidature(s)
-                        </span>
+                        <div>
+                          <label className="mb-1 block text-xs font-semibold text-gray-700">
+                            Titre du poste
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={editTitre}
+                            onChange={(e) => setEditTitre(e.target.value)}
+                            className="w-full rounded-lg border bg-white p-2.5 text-sm text-gray-900"
+                          />
+                        </div>
 
-                        <button
-                          type="button"
-                          disabled={deletingOffreId === offre.id}
-                          onClick={() => handleSupprimerOffre(offre.id)}
-                          className="rounded-lg bg-red-100 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-200 disabled:opacity-50"
-                        >
-                          {deletingOffreId === offre.id
-                            ? "Suppression..."
-                            : "Supprimer"}
-                        </button>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-gray-700">
+                              Entreprise / Organisation
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={editEntreprise}
+                              onChange={(e) => setEditEntreprise(e.target.value)}
+                              className="w-full rounded-lg border bg-white p-2.5 text-sm text-gray-900"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-gray-700">
+                              Ville
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={editVille}
+                              onChange={(e) => setEditVille(e.target.value)}
+                              className="w-full rounded-lg border bg-white p-2.5 text-sm text-gray-900"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-xs font-semibold text-gray-700">
+                            Description du poste
+                          </label>
+                          <textarea
+                            rows={3}
+                            required
+                            value={editDescription}
+                            onChange={(e) => setEditDescription(e.target.value)}
+                            className="w-full rounded-lg border bg-white p-2.5 text-sm text-gray-900"
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="submit"
+                            disabled={savingEditId === offre.id}
+                            className="rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+                          >
+                            {savingEditId === offre.id
+                              ? "Enregistrement..."
+                              : "Enregistrer les modifications"}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={cancelEditOffre}
+                            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-100"
+                          >
+                            Annuler
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="space-y-1">
+                          <p className="text-lg font-bold text-blue-800">
+                            <span className="font-semibold text-gray-700">
+                              Titre du poste :{" "}
+                            </span>
+                            {offre.titre}
+                          </p>
+                          <p className="text-sm text-gray-800">
+                            <span className="font-semibold text-gray-700">
+                              Entreprise :{" "}
+                            </span>
+                            {offre.entreprise}
+                          </p>
+                          <p className="text-sm text-gray-800">
+                            <span className="font-semibold text-gray-700">
+                              Ville :{" "}
+                            </span>
+                            {offre.ville}
+                          </p>
+                          <p className="text-sm text-gray-700">
+                            <span className="font-semibold text-gray-700">
+                              Description :{" "}
+                            </span>
+                            {offre.description}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-800">
+                            {offreCandidatures.length} candidature(s)
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={() => startEditOffre(offre)}
+                            className="rounded-lg bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-200"
+                          >
+                            Modifier
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={deletingOffreId === offre.id}
+                            onClick={() => handleSupprimerOffre(offre.id)}
+                            className="rounded-lg bg-red-100 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-200 disabled:opacity-50"
+                          >
+                            {deletingOffreId === offre.id
+                              ? "Suppression..."
+                              : "Supprimer"}
+                          </button>
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     <div className="mt-4 border-t pt-3">
                       <p className="mb-2 text-xs font-bold uppercase text-gray-500">
