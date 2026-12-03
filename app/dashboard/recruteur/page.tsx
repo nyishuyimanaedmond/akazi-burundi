@@ -10,6 +10,7 @@ type ProfileData = {
   role: string;
   phone: string | null;
   city: string | null;
+  competences?: string | null;
 };
 
 type OffreEmploi = {
@@ -35,6 +36,7 @@ type CandidatureRow = {
     full_name: string | null;
     phone: string | null;
     city: string | null;
+    competences?: string | null;
   } | null;
 };
 
@@ -65,7 +67,15 @@ export default function RecruteurDashboardPage() {
   const [offres, setOffres] = useState<OffreEmploi[]>([]);
   const [candidatures, setCandidatures] = useState<CandidatureRow[]>([]);
 
-  // Formulaire de création
+  // États pour modifier le profil recruteur
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [profName, setProfName] = useState("");
+  const [profCity, setProfCity] = useState("");
+  const [profPhone, setProfPhone] = useState("");
+  const [profBio, setProfBio] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Formulaire de création d'offre
   const [titre, setTitre] = useState("");
   const [entreprise, setEntreprise] = useState("");
   const [ville, setVille] = useState("Bujumbura");
@@ -136,7 +146,7 @@ export default function RecruteurDashboardPage() {
     const candidatIds = Array.from(new Set(rawCands.map((c) => c.candidat_id)));
     const { data: profilesData } = await supabase
       .from("profiles")
-      .select("id, full_name, phone, city")
+      .select("id, full_name, phone, city, competences")
       .in("id", candidatIds);
 
     const profileMap = new Map(
@@ -168,7 +178,7 @@ export default function RecruteurDashboardPage() {
 
       const { data: profileData, error: profileError } = await supabase
         .from("profiles")
-        .select("id, full_name, role, phone, city")
+        .select("id, full_name, role, phone, city, competences")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -182,6 +192,11 @@ export default function RecruteurDashboardPage() {
       }
 
       setProfile(profileData);
+      setProfName(profileData.full_name || "");
+      setProfCity(profileData.city || "Bujumbura");
+      setProfPhone(profileData.phone || "");
+      setProfBio(profileData.competences || "");
+
       if (profileData.city) {
         setVille(profileData.city);
       }
@@ -192,6 +207,38 @@ export default function RecruteurDashboardPage() {
 
     initPage();
   }, [router, supabase]);
+
+  async function handleSaveProfile(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!profile) return;
+
+    setSavingProfile(true);
+    setStatusMsg("");
+
+    const updated = {
+      full_name: profName.trim() || profile.full_name,
+      city: profCity.trim() || null,
+      phone: profPhone.trim() || null,
+      competences: profBio.trim() || null,
+    };
+
+    const { error } = await supabase
+      .from("profiles")
+      .update(updated)
+      .eq("id", profile.id);
+
+    setSavingProfile(false);
+
+    if (error) {
+      setStatusMsg("Erreur mise à jour profil : " + error.message);
+      return;
+    }
+
+    setProfile({ ...profile, ...updated });
+    if (updated.city) setVille(updated.city);
+    setIsEditingProfile(false);
+    setStatusMsg("Profil mis à jour avec succès !");
+  }
 
   async function handleCreerOffre(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -349,24 +396,111 @@ export default function RecruteurDashboardPage() {
   return (
     <main className="min-h-screen bg-gray-100 px-4 py-8">
       <div className="mx-auto max-w-4xl space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-6 shadow">
-          <div>
-            <p className="text-sm font-semibold text-blue-700">AKAZI BURUNDI</p>
-            <h1 className="text-2xl font-bold text-gray-900">
-              Espace Recruteur — {profile?.full_name ?? "Recruteur"}
-            </h1>
-            <p className="text-sm text-gray-600">
-              Ville : {profile?.city ?? "Non précisée"} • Téléphone :{" "}
-              {profile?.phone ?? "Non précisé"} • Rôle : {profile?.role}
-            </p>
+        <header className="rounded-2xl bg-white p-6 shadow space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold text-blue-700">
+                AKAZI BURUNDI
+              </p>
+              <h1 className="text-2xl font-bold text-gray-900">
+                Espace Recruteur — {profile?.full_name || "Recruteur"}
+              </h1>
+              <p className="text-sm text-gray-600">
+                Ville : {profile?.city || "Non précisée"} • Téléphone :{" "}
+                {profile?.phone || "Non précisé"} • Rôle : {profile?.role}
+              </p>
+              {profile?.competences && (
+                <p className="mt-1 text-xs text-gray-500">
+                  Organisation / Secteur : {profile.competences}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setIsEditingProfile(!isEditingProfile)}
+                className="rounded-lg border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50"
+              >
+                {isEditingProfile ? "Fermer le profil" : "Modifier mon profil"}
+              </button>
+
+              <button
+                onClick={handleDeconnexion}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+              >
+                Se déconnecter
+              </button>
+            </div>
           </div>
 
-          <button
-            onClick={handleDeconnexion}
-            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
-          >
-            Se déconnecter
-          </button>
+          {isEditingProfile && (
+            <form
+              onSubmit={handleSaveProfile}
+              className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/40 p-4"
+            >
+              <p className="text-sm font-bold text-blue-900">
+                Mettre à jour mes informations recruteur
+              </p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-gray-700">
+                    Nom et Prénom
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={profName}
+                    onChange={(e) => setProfName(e.target.value)}
+                    className="w-full rounded-lg border bg-white p-2 text-sm text-gray-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-gray-700">
+                    Ville / Province
+                  </label>
+                  <input
+                    type="text"
+                    value={profCity}
+                    onChange={(e) => setProfCity(e.target.value)}
+                    placeholder="Ex : Bujumbura"
+                    className="w-full rounded-lg border bg-white p-2 text-sm text-gray-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-gray-700">
+                    Téléphone
+                  </label>
+                  <input
+                    type="text"
+                    value={profPhone}
+                    onChange={(e) => setProfPhone(e.target.value)}
+                    placeholder="Ex : +257 69 00 00 00"
+                    className="w-full rounded-lg border bg-white p-2 text-sm text-gray-900"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-gray-700">
+                  Entreprise / Secteur d&apos;activité
+                </label>
+                <input
+                  type="text"
+                  value={profBio}
+                  onChange={(e) => setProfBio(e.target.value)}
+                  placeholder="Ex : Technologie & Développement Web, Bujumbura"
+                  className="w-full rounded-lg border bg-white p-2 text-sm text-gray-900"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+              >
+                {savingProfile ? "Enregistrement..." : "Enregistrer le profil"}
+              </button>
+            </form>
+          )}
         </header>
 
         {statusMsg && (
@@ -628,7 +762,7 @@ export default function RecruteurDashboardPage() {
                               {offre.titre}
                             </p>
                             {offre.type_contrat && (
-                              <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 border border-indigo-200">
+                              <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
                                 {offre.type_contrat}
                               </span>
                             )}
@@ -652,7 +786,7 @@ export default function RecruteurDashboardPage() {
                             )}
                           </p>
                           {offre.salaire && (
-                            <p className="text-sm text-emerald-700 font-medium">
+                            <p className="text-sm font-medium text-emerald-700">
                               <span className="font-semibold text-gray-700">
                                 Salaire :{" "}
                               </span>
@@ -746,6 +880,15 @@ export default function RecruteurDashboardPage() {
                                       "Non précisé"}
                                   </span>
                                 </div>
+
+                                {cand.candidat_profile?.competences && (
+                                  <p className="text-xs text-gray-700">
+                                    <strong className="text-gray-700">
+                                      Compétences :{" "}
+                                    </strong>
+                                    {cand.candidat_profile.competences}
+                                  </p>
+                                )}
 
                                 {cand.lettre_motivation && (
                                   <div className="mt-2">
