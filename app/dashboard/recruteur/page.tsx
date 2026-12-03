@@ -29,7 +29,7 @@ type CandidatureRow = {
   lettre_motivation?: string | null;
   statut: string;
   created_at?: string;
-  profiles?: {
+  candidat_profile?: {
     full_name: string | null;
     phone: string | null;
     city: string | null;
@@ -60,7 +60,14 @@ export default function RecruteurDashboardPage() {
       .eq("recruteur_id", userId)
       .order("created_at", { ascending: false });
 
-    const listOffres = !offresError && offresData ? offresData : [];
+    if (offresError) {
+      setStatusMsg("Erreur chargement des offres : " + offresError.message);
+      setOffres([]);
+      setCandidatures([]);
+      return;
+    }
+
+    const listOffres = offresData ?? [];
     setOffres(listOffres);
 
     if (listOffres.length === 0) {
@@ -72,27 +79,38 @@ export default function RecruteurDashboardPage() {
 
     const { data: candData, error: candError } = await supabase
       .from("candidatures")
-      .select(
-        `
-        id,
-        offre_id,
-        candidat_id,
-        lettre_motivation,
-        statut,
-        created_at,
-        profiles:candidat_id (
-          full_name,
-          phone,
-          city
-        )
-      `
-      )
+      .select("id, offre_id, candidat_id, lettre_motivation, statut, created_at")
       .in("offre_id", offreIds)
       .order("created_at", { ascending: false });
 
-    if (!candError && candData) {
-      setCandidatures(candData as unknown as CandidatureRow[]);
+    if (candError) {
+      setStatusMsg("Erreur chargement des candidatures : " + candError.message);
+      setCandidatures([]);
+      return;
     }
+
+    const rawCands = candData ?? [];
+    if (rawCands.length === 0) {
+      setCandidatures([]);
+      return;
+    }
+
+    const candidatIds = Array.from(new Set(rawCands.map((c) => c.candidat_id)));
+    const { data: profilesData } = await supabase
+      .from("profiles")
+      .select("id, full_name, phone, city")
+      .in("id", candidatIds);
+
+    const profileMap = new Map(
+      (profilesData ?? []).map((p) => [p.id, p])
+    );
+
+    const enriched: CandidatureRow[] = rawCands.map((c) => ({
+      ...c,
+      candidat_profile: profileMap.get(c.candidat_id) ?? null,
+    }));
+
+    setCandidatures(enriched);
   }
 
   useEffect(() => {
@@ -394,9 +412,19 @@ export default function RecruteurDashboardPage() {
                       </p>
 
                       {offreCandidatures.length === 0 ? (
-                        <p className="text-xs text-gray-500">
-                          Aucune candidature pour cette offre pour le moment.
-                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">
+                          <span>
+                            Aucune candidature reçue sur cette offre pour le moment.
+                          </span>
+                          <div className="flex items-center gap-2 opacity-60">
+                            <span className="rounded bg-green-600 px-2.5 py-1 font-semibold text-white">
+                              Accepter
+                            </span>
+                            <span className="rounded bg-red-600 px-2.5 py-1 font-semibold text-white">
+                              Refuser
+                            </span>
+                          </div>
+                        </div>
                       ) : (
                         <ul className="space-y-2">
                           {offreCandidatures.map((cand) => (
@@ -406,15 +434,15 @@ export default function RecruteurDashboardPage() {
                             >
                               <div>
                                 <span className="font-semibold text-gray-900">
-                                  {cand.profiles?.full_name ?? "Candidat"}
+                                  {cand.candidat_profile?.full_name ?? "Candidat"}
                                 </span>
                                 <span className="text-gray-600">
                                   {" "}
-                                  • {cand.profiles?.city ?? "Ville non précisée"} •{" "}
-                                  {cand.profiles?.phone ?? "Tél non précisé"}
+                                  - {cand.candidat_profile?.city ?? "Ville non précisée"} •{" "}
+                                  {cand.candidat_profile?.phone ?? "Tél non précisé"}
                                 </span>
                                 {cand.lettre_motivation && (
-                                  <p className="mt-1 rounded bg-white px-2.5 py-1.5 text-xs text-gray-700 border">
+                                  <p className="mt-1 rounded border bg-white px-2.5 py-1.5 text-xs text-gray-700">
                                     &laquo; {cand.lettre_motivation} &raquo;
                                   </p>
                                 )}
@@ -446,7 +474,7 @@ export default function RecruteurDashboardPage() {
                                   onClick={() =>
                                     handleChangeStatut(cand.id, "acceptee")
                                   }
-                                  className="rounded bg-green-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-40"
+                                  className="rounded bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-40"
                                 >
                                   Accepter
                                 </button>
@@ -460,7 +488,7 @@ export default function RecruteurDashboardPage() {
                                   onClick={() =>
                                     handleChangeStatut(cand.id, "refusee")
                                   }
-                                  className="rounded bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-40"
+                                  className="rounded bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-40"
                                 >
                                   Refuser
                                 </button>
