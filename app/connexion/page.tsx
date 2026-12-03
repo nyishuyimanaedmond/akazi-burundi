@@ -1,78 +1,72 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "../../utils/supabase/client";
 
-export default function ConnexionPage() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
+const ADMIN_EMAIL = "nyishuyimanaedmond3@gmail.com";
 
+export default function ConnexionPage() {
   const router = useRouter();
   const supabase = createClient();
 
-  async function handleConnexion(e: FormEvent<HTMLFormElement>) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+
+  async function handleLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setMessage("");
-    setLoading(true);
+    setSubmitting(true);
+    setErrorMsg("");
 
-    const { data: authData, error: authError } =
-      await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
 
-    if (authError || !authData.user) {
-      setLoading(false);
-      setMessage("Erreur : " + (authError?.message ?? "Identifiants invalides."));
+    setSubmitting(false);
+
+    if (error) {
+      setErrorMsg("Erreur de connexion : " + error.message);
       return;
     }
 
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", authData.user.id)
-      .maybeSingle();
-
-    setLoading(false);
-
-    if (profileError) {
-      setMessage("Erreur profil : " + profileError.message);
-      return;
-    }
-
-    if (!profile) {
-      setMessage(
-        "Erreur profil : Aucune ligne trouvée dans profiles pour cet utilisateur."
-      );
-      return;
-    }
-
-    if (profile.role === "recruteur") {
-      router.push("/dashboard/recruteur");
+    const signedEmail = data?.user?.email?.toLowerCase() ?? "";
+    if (signedEmail === ADMIN_EMAIL.toLowerCase()) {
+      router.push("/dashboard/admin");
     } else {
-      router.push("/dashboard/candidat");
+      router.push("/offres");
     }
     router.refresh();
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gray-100 px-4 py-10">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-8 shadow-lg">
-        <h1 className="mb-2 text-center text-3xl font-bold text-blue-700">
-          AKAZI BURUNDI
-        </h1>
+    <main className="mx-auto max-w-md px-4 py-10">
+      <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8 space-y-6">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-blue-700">
+            AKAZI BURUNDI • CONNEXION
+          </p>
+          <h1 className="mt-1 text-2xl font-extrabold text-gray-900">
+            Se connecter
+          </h1>
+          <p className="mt-1 text-sm text-gray-600">
+            Accédez à votre compte pour consulter les offres d&apos;emploi et
+            déposer votre candidature.
+          </p>
+        </div>
 
-        <p className="mb-8 text-center text-gray-600">
-          Connectez-vous à votre espace candidat ou recruteur.
-        </p>
+        {errorMsg && (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-medium text-red-900">
+            {errorMsg}
+          </div>
+        )}
 
-        <form onSubmit={handleConnexion} className="space-y-4">
+        <form onSubmit={handleLogin} className="space-y-4">
           <div>
-            <label className="mb-1 block font-medium text-gray-700">
+            <label className="mb-1 block text-xs font-semibold text-gray-700">
               Adresse e-mail
             </label>
             <input
@@ -81,12 +75,12 @@ export default function ConnexionPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="exemple@email.com"
-              className="w-full rounded-lg border p-3 text-gray-900"
+              className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900"
             />
           </div>
 
           <div>
-            <label className="mb-1 block font-medium text-gray-700">
+            <label className="mb-1 block text-xs font-semibold text-gray-700">
               Mot de passe
             </label>
             <input
@@ -95,32 +89,33 @@ export default function ConnexionPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Votre mot de passe"
-              className="w-full rounded-lg border p-3 text-gray-900"
+              className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900"
             />
           </div>
 
-          {message && (
-            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-              {message}
-            </p>
-          )}
-
           <button
             type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-blue-700 p-3 font-bold text-white hover:bg-blue-800 disabled:opacity-50"
+            disabled={submitting}
+            className="w-full rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-50"
           >
-            {loading ? "Connexion en cours..." : "Se connecter"}
+            {submitting ? "Connexion en cours..." : "Se connecter"}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-gray-600">
-          Pas encore de compte ?{" "}
-          <Link href="/inscription" className="font-semibold text-blue-700">
-            Créer un compte
-          </Link>
-        </p>
-      </div>
+        <div className="border-t pt-4 space-y-3 text-center">
+          <p className="text-xs text-gray-600">
+            Vous n&apos;avez pas encore de compte ?
+          </p>
+          <div className="flex justify-center">
+            <Link
+              href="/inscription"
+              className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+            >
+              Créer un compte
+            </Link>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }
