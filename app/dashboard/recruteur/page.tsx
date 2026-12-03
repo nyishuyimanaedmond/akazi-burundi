@@ -375,11 +375,34 @@ export default function RecruteurDashboardPage() {
                 );
 
                 return (
-                  <div key={offre.id} className="rounded-xl border p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-lg font-bold text-blue-800">
-                        {offre.titre}
-                      </h3>
+                  <div key={offre.id} className="rounded-xl border p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="space-y-1">
+                        <p className="text-lg font-bold text-blue-800">
+                          <span className="text-gray-700 font-semibold">
+                            Titre du poste :{" "}
+                          </span>
+                          {offre.titre}
+                        </p>
+                        <p className="text-sm text-gray-800">
+                          <span className="font-semibold text-gray-700">
+                            Entreprise :{" "}
+                          </span>
+                          {offre.entreprise}
+                        </p>
+                        <p className="text-sm text-gray-800">
+                          <span className="font-semibold text-gray-700">
+                            Ville :{" "}
+                          </span>
+                          {offre.ville}
+                        </p>
+                        <p className="text-sm text-gray-700">
+                          <span className="font-semibold text-gray-700">
+                            Description :{" "}
+                          </span>
+                          {offre.description}
+                        </p>
+                      </div>
 
                       <div className="flex items-center gap-2">
                         <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-800">
@@ -398,13 +421,6 @@ export default function RecruteurDashboardPage() {
                         </button>
                       </div>
                     </div>
-
-                    <p className="text-sm font-medium text-gray-700">
-                      {offre.entreprise} • {offre.ville}
-                    </p>
-                    <p className="mt-1 text-sm text-gray-600">
-                      {offre.description}
-                    </p>
 
                     <div className="mt-4 border-t pt-3">
                       <p className="mb-2 text-xs font-bold uppercase text-gray-500">
@@ -426,31 +442,49 @@ export default function RecruteurDashboardPage() {
                           </div>
                         </div>
                       ) : (
-                        <ul className="space-y-2">
+                        <ul className="space-y-3">
                           {offreCandidatures.map((cand) => (
                             <li
                               key={cand.id}
-                              className="flex flex-col justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2.5 text-sm sm:flex-row sm:items-center"
+                              className="flex flex-col justify-between gap-3 rounded-lg border bg-gray-50 p-3.5 text-sm sm:flex-row sm:items-center"
                             >
-                              <div>
-                                <span className="font-semibold text-gray-900">
-                                  {cand.candidat_profile?.full_name ?? "Candidat"}
-                                </span>
-                                <span className="text-gray-600">
-                                  {" "}
-                                  - {cand.candidat_profile?.city ?? "Ville non précisée"} •{" "}
-                                  {cand.candidat_profile?.phone ?? "Tél non précisé"}
-                                </span>
+                              <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-gray-900">
+                                  <span>
+                                    <strong className="text-gray-700">
+                                      Nom et Prénom :{" "}
+                                    </strong>
+                                    <span className="font-semibold">
+                                      {cand.candidat_profile?.full_name ?? "Non précisé"}
+                                    </span>
+                                  </span>
+                                  <span>
+                                    <strong className="text-gray-700">
+                                      Ville :{" "}
+                                    </strong>
+                                    {cand.candidat_profile?.city ?? "Non précisée"}
+                                  </span>
+                                  <span>
+                                    <strong className="text-gray-700">
+                                      Téléphone :{" "}
+                                    </strong>
+                                    {cand.candidat_profile?.phone ?? "Non précisé"}
+                                  </span>
+                                </div>
+
                                 {cand.lettre_motivation && (
-                                  <p className="mt-1 rounded border bg-white px-2.5 py-1.5 text-xs text-gray-700">
+                                  <div className="mt-1.5 rounded border bg-white px-3 py-2 text-xs text-gray-700">
+                                    <strong className="text-gray-600">
+                                      Lettre de motivation :{" "}
+                                    </strong>
                                     &laquo; {cand.lettre_motivation} &raquo;
-                                  </p>
+                                  </div>
                                 )}
                               </div>
 
                               <div className="flex flex-wrap items-center gap-2">
                                 <span
-                                  className={`rounded px-2 py-0.5 text-xs font-semibold ${
+                                  className={`rounded px-2.5 py-1 text-xs font-semibold ${
                                     cand.statut === "acceptee"
                                       ? "bg-green-100 text-green-800"
                                       : cand.statut === "refusee"

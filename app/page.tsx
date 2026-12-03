@@ -59,7 +59,7 @@ export default function HomePage() {
           </h1>
 
           <p className="mt-4 text-base text-gray-600">
-            Trouvez des offres d&apos;emploi à Bujumbura, Gitega, Burunga,Butanyerera,Buhumuza et
+            Trouvez des offres d&apos;emploi à Bujumbura, Gitega, Burunga, Butanyerera, Buhumuza et
             partout au Burundi, ou publiez vos opportunités en tant que
             recruteur.
           </p>
@@ -107,17 +107,31 @@ export default function HomePage() {
               {filteredOffres.map((offre) => (
                 <div
                   key={offre.id}
-                  className="flex flex-col justify-between gap-4 rounded-xl border p-4 sm:flex-row sm:items-center"
+                  className="flex flex-col justify-between gap-4 rounded-xl border p-5 sm:flex-row sm:items-center"
                 >
-                  <div>
-                    <h3 className="text-lg font-bold text-blue-800">
+                  <div className="space-y-1">
+                    <p className="text-lg font-bold text-blue-800">
+                      <span className="font-semibold text-gray-700">
+                        Titre du poste :{" "}
+                      </span>
                       {offre.titre}
-                    </h3>
-                    <p className="text-sm font-medium text-gray-700">
-                      {offre.entreprise}
-                      {offre.ville ? ` • ${offre.ville}` : ""}
                     </p>
-                    <p className="mt-1 text-sm text-gray-600">
+                    <p className="text-sm text-gray-800">
+                      <span className="font-semibold text-gray-700">
+                        Entreprise :{" "}
+                      </span>
+                      {offre.entreprise}
+                    </p>
+                    <p className="text-sm text-gray-800">
+                      <span className="font-semibold text-gray-700">
+                        Ville :{" "}
+                      </span>
+                      {offre.ville || "Non précisée"}
+                    </p>
+                    <p className="text-sm text-gray-700">
+                      <span className="font-semibold text-gray-700">
+                        Description :{" "}
+                      </span>
                       {offre.description}
                     </p>
                   </div>

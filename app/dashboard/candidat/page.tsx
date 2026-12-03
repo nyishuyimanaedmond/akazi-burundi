@@ -213,17 +213,31 @@ export default function CandidatDashboardPage() {
                 const isFormOpen = selectedOffreId === offre.id;
 
                 return (
-                  <div key={offre.id} className="rounded-xl border p-4">
+                  <div key={offre.id} className="rounded-xl border p-5">
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                      <div>
-                        <h3 className="text-lg font-bold text-blue-800">
+                      <div className="space-y-1">
+                        <p className="text-lg font-bold text-blue-800">
+                          <span className="font-semibold text-gray-700">
+                            Titre du poste :{" "}
+                          </span>
                           {offre.titre}
-                        </h3>
-                        <p className="text-sm font-medium text-gray-700">
-                          {offre.entreprise}
-                          {offre.ville ? ` • ${offre.ville}` : ""}
                         </p>
-                        <p className="mt-1 text-sm text-gray-600">
+                        <p className="text-sm text-gray-800">
+                          <span className="font-semibold text-gray-700">
+                            Entreprise :{" "}
+                          </span>
+                          {offre.entreprise}
+                        </p>
+                        <p className="text-sm text-gray-800">
+                          <span className="font-semibold text-gray-700">
+                            Ville :{" "}
+                          </span>
+                          {offre.ville || "Non précisée"}
+                        </p>
+                        <p className="text-sm text-gray-700">
+                          <span className="font-semibold text-gray-700">
+                            Description :{" "}
+                          </span>
                           {offre.description}
                         </p>
                       </div>
@@ -272,7 +286,7 @@ export default function CandidatDashboardPage() {
                     {isFormOpen && !existingCand && (
                       <div className="mt-4 border-t pt-3 space-y-3">
                         <label className="block text-sm font-medium text-gray-700">
-                          Message de motivation (facultatif)
+                          Lettre / Message de motivation (facultatif)
                         </label>
                         <textarea
                           rows={3}
