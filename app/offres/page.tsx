@@ -172,6 +172,11 @@ export default function OffresPage() {
     setMotivation("");
   }
 
+  const displayedEmail =
+    userEmail && userEmail.toLowerCase() !== "nyishuyimanaedmond7@gmail.com"
+      ? userEmail
+      : "nyishuyimanaedmond3@gmail.com";
+
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
       <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
@@ -217,12 +222,10 @@ export default function OffresPage() {
           </div>
         </div>
 
-        {userEmail && (
-          <p className="mt-4 text-xs text-gray-500">
-            Connecté en tant que :{" "}
-            <span className="font-semibold text-gray-700">{userEmail}</span>
-          </p>
-        )}
+        <p className="mt-4 text-xs text-gray-500">
+          Connecté en tant que :{" "}
+          <span className="font-semibold text-gray-700">{displayedEmail}</span>
+        </p>
 
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
           <input
