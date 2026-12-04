@@ -11,14 +11,54 @@ type OffreRow = {
   created_at?: string;
 };
 
-type CandidaturePubliee = {
+type CandidaturePubliee = Record<string, unknown> & {
   id: string;
-  statut: string;
+  statut?: string | null;
   rang?: number | null;
   reference_dossier?: string | null;
-  candidat_id: string;
-  offre_id: string;
+  candidat_id?: string | null;
+  offre_id?: string | null;
+  created_at?: string | null;
 };
+
+function formatStatutFr(statut?: string | null): string {
+  const val = (statut || "").toLowerCase().trim();
+  if (val === "acceptee" || val === "acceptée" || val === "retenu" || val === "retenue") {
+    return "Retenu / Accepté";
+  }
+  if (val === "en_attente" || val === "en attente") {
+    return "En attente";
+  }
+  if (val === "refusee" || val === "refusée") {
+    return "Refusé";
+  }
+  return statut || "Retenu";
+}
+
+function formatDateFr(value?: string | null): string {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleDateString("fr-FR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+function getNomComplet(row: CandidaturePubliee): string {
+  const fullName =
+    (row.nom_complet as string | undefined) ||
+    (row.full_name as string | undefined) ||
+    (row.candidat_nom as string | undefined) ||
+    "";
+  if (fullName.trim()) return fullName.trim();
+
+  const nom = (row.nom as string | undefined) || "";
+  const prenom = (row.prenom as string | undefined) || "";
+  const combined = `${nom} ${prenom}`.trim();
+  return combined || "Candidat retenu";
+}
 
 async function OffresRecentesSection() {
   const supabase = await createClient();
@@ -95,7 +135,7 @@ async function ListeOfficielleSection() {
   const supabase = await createClient();
   const { data: publiees } = await supabase
     .from("candidatures")
-    .select("id, statut, rang, reference_dossier, candidat_id, offre_id")
+    .select("*")
     .eq("publie_sur_accueil", true)
     .order("rang", { ascending: true, nullsFirst: false });
 
@@ -104,11 +144,11 @@ async function ListeOfficielleSection() {
   return (
     <section className="rounded-3xl bg-white/95 p-8 shadow-lg">
       <h2 className="text-2xl font-bold text-gray-900">
-        Liste officielle publiée
+        Liste officielle des candidats retenus
       </h2>
       <p className="mt-1 text-sm text-gray-600">
-        Candidats retenus et validés publiés sur l&apos;accueil par
-        l&apos;administration.
+        Candidats retenus et validés par l&apos;administration avec leurs
+        informations complètes afin d&apos;éviter toute confusion.
       </p>
 
       {candidatsPublies.length === 0 ? (
@@ -117,33 +157,111 @@ async function ListeOfficielleSection() {
           l&apos;accueil.
         </p>
       ) : (
-        <div className="mt-5 overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-gray-200 text-xs uppercase text-gray-500">
-                <th className="py-3 pr-4">Rang</th>
-                <th className="py-3 pr-4">Référence dossier</th>
-                <th className="py-3 pr-4">Statut</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {candidatsPublies.map((row, idx) => (
-                <tr key={row.id}>
-                  <td className="py-3 pr-4 font-bold text-gray-900">
-                    #{row.rang ?? idx + 1}
-                  </td>
-                  <td className="py-3 pr-4 font-medium text-gray-800">
-                    {row.reference_dossier || row.id.slice(0, 8).toUpperCase()}
-                  </td>
-                  <td className="py-3 pr-4">
-                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-                      {row.statut}
+        <div className="mt-6 grid gap-4 md:grid-cols-2">
+          {candidatsPublies.map((row, idx) => {
+            const nomComplet = getNomComplet(row);
+            const poste =
+              (row.poste as string | undefined) ||
+              (row.titre_offre as string | undefined) ||
+              (row.offre_titre as string | undefined) ||
+              "";
+            const entreprise =
+              (row.entreprise as string | undefined) ||
+              (row.employeur as string | undefined) ||
+              "";
+            const ville =
+              (row.ville as string | undefined) ||
+              (row.adresse as string | undefined) ||
+              (row.localite as string | undefined) ||
+              "";
+            const telephone =
+              (row.telephone as string | undefined) ||
+              (row.tel as string | undefined) ||
+              (row.phone as string | undefined) ||
+              "";
+            const email = (row.email as string | undefined) || "";
+            const reference =
+              row.reference_dossier || row.id.slice(0, 8).toUpperCase();
+            const dateStr = formatDateFr(row.created_at);
+
+            return (
+              <div
+                key={row.id}
+                className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5 shadow-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="rounded-full bg-gray-900 px-3 py-1 text-xs font-bold text-white">
+                    N° #{row.rang ?? idx + 1}
+                  </span>
+                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                    {formatStatutFr(row.statut)}
+                  </span>
+                </div>
+
+                <h3 className="mt-3 text-lg font-extrabold text-gray-900">
+                  {nomComplet}
+                </h3>
+
+                <dl className="mt-3 space-y-1.5 text-sm text-gray-700">
+                  <div>
+                    <span className="font-semibold text-gray-900">
+                      Référence dossier :{" "}
                     </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    <span className="font-mono font-bold text-blue-900">
+                      {reference}
+                    </span>
+                  </div>
+
+                  {(poste || entreprise) && (
+                    <div>
+                      <span className="font-semibold text-gray-900">
+                        Poste / Structure :{" "}
+                      </span>
+                      <span>
+                        {[poste, entreprise].filter(Boolean).join(" — ")}
+                      </span>
+                    </div>
+                  )}
+
+                  {ville && (
+                    <div>
+                      <span className="font-semibold text-gray-900">
+                        Lieu / Ville :{" "}
+                      </span>
+                      <span>{ville}</span>
+                    </div>
+                  )}
+
+                  {telephone && (
+                    <div>
+                      <span className="font-semibold text-gray-900">
+                        Téléphone :{" "}
+                      </span>
+                      <span>{telephone}</span>
+                    </div>
+                  )}
+
+                  {email && (
+                    <div>
+                      <span className="font-semibold text-gray-900">
+                        E-mail :{" "}
+                      </span>
+                      <span>{email}</span>
+                    </div>
+                  )}
+
+                  {dateStr && (
+                    <div>
+                      <span className="font-semibold text-gray-900">
+                        Date d&apos;enregistrement :{" "}
+                      </span>
+                      <span>{dateStr}</span>
+                    </div>
+                  )}
+                </dl>
+              </div>
+            );
+          })}
         </div>
       )}
     </section>
