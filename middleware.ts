@@ -9,6 +9,8 @@ const SUPABASE_KEY =
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
   "sb_publishable__xwG1qR1NnvIkhfWmvlxhQ_6Af8I7_j";
 
+const ADMIN_EMAIL = "nyishuyimanaedmond3@gmail.com";
+
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({
     request: {
@@ -40,12 +42,23 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
+  const isAdmin =
+    user?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+
+  // Reka /dashboard/admin ifunguke buri gihe kugira ngo ikwereke ifishi yo kwinjira niba utarinjira
+  if (pathname.startsWith("/dashboard/admin")) {
+    return response;
+  }
 
   if (!user && pathname.startsWith("/dashboard")) {
     return NextResponse.redirect(new URL("/connexion", request.url));
   }
 
   if (user && (pathname === "/connexion" || pathname === "/inscription")) {
+    if (isAdmin) {
+      return NextResponse.redirect(new URL("/dashboard/admin", request.url));
+    }
+
     const { data: profile } = await supabase
       .from("profiles")
       .select("role")
@@ -60,6 +73,10 @@ export async function middleware(request: NextRequest) {
   }
 
   if (user && pathname.startsWith("/dashboard")) {
+    if (isAdmin) {
+      return response;
+    }
+
     const { data: profile } = await supabase
       .from("profiles")
       .select("role")
