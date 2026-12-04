@@ -21,10 +21,35 @@ type CandidaturePubliee = Record<string, unknown> & {
   created_at?: string | null;
 };
 
+type ProfilRow = Record<string, unknown> & {
+  id: string;
+};
+
+type OffreInfoRow = Record<string, unknown> & {
+  id: string;
+};
+
+function firstNonEmpty(...values: unknown[]): string {
+  for (const v of values) {
+    if (typeof v === "string" && v.trim().length > 0) {
+      return v.trim();
+    }
+    if (typeof v === "number" && !Number.isNaN(v)) {
+      return String(v);
+    }
+  }
+  return "";
+}
+
 function formatStatutFr(statut?: string | null): string {
   const val = (statut || "").toLowerCase().trim();
-  if (val === "acceptee" || val === "acceptée" || val === "retenu" || val === "retenue") {
-    return "Retenu / Accepté";
+  if (
+    val === "acceptee" ||
+    val === "acceptée" ||
+    val === "retenu" ||
+    val === "retenue"
+  ) {
+    return "Retenu";
   }
   if (val === "en_attente" || val === "en attente") {
     return "En attente";
@@ -33,31 +58,6 @@ function formatStatutFr(statut?: string | null): string {
     return "Refusé";
   }
   return statut || "Retenu";
-}
-
-function formatDateFr(value?: string | null): string {
-  if (!value) return "";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return String(value);
-  return d.toLocaleDateString("fr-FR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
-}
-
-function getNomComplet(row: CandidaturePubliee): string {
-  const fullName =
-    (row.nom_complet as string | undefined) ||
-    (row.full_name as string | undefined) ||
-    (row.candidat_nom as string | undefined) ||
-    "";
-  if (fullName.trim()) return fullName.trim();
-
-  const nom = (row.nom as string | undefined) || "";
-  const prenom = (row.prenom as string | undefined) || "";
-  const combined = `${nom} ${prenom}`.trim();
-  return combined || "Candidat retenu";
 }
 
 async function OffresRecentesSection() {
@@ -141,14 +141,52 @@ async function ListeOfficielleSection() {
 
   const candidatsPublies: CandidaturePubliee[] = publiees ?? [];
 
+  const candidatIds = Array.from(
+    new Set(
+      candidatsPublies
+        .map((c) => c.candidat_id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0)
+    )
+  );
+
+  const offreIds = Array.from(
+    new Set(
+      candidatsPublies
+        .map((c) => c.offre_id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0)
+    )
+  );
+
+  const profilsMap = new Map<string, ProfilRow>();
+  if (candidatIds.length > 0) {
+    const { data: profils } = await supabase
+      .from("profiles")
+      .select("*")
+      .in("id", candidatIds);
+    for (const p of profils ?? []) {
+      profilsMap.set(String((p as ProfilRow).id), p as ProfilRow);
+    }
+  }
+
+  const offresMap = new Map<string, OffreInfoRow>();
+  if (offreIds.length > 0) {
+    const { data: offresRows } = await supabase
+      .from("offres_emploi")
+      .select("*")
+      .in("id", offreIds);
+    for (const o of offresRows ?? []) {
+      offresMap.set(String((o as OffreInfoRow).id), o as OffreInfoRow);
+    }
+  }
+
   return (
     <section className="rounded-3xl bg-white/95 p-8 shadow-lg">
       <h2 className="text-2xl font-bold text-gray-900">
         Liste officielle des candidats retenus
       </h2>
       <p className="mt-1 text-sm text-gray-600">
-        Candidats retenus et validés par l&apos;administration avec leurs
-        informations complètes afin d&apos;éviter toute confusion.
+        Candidats retenus et publiés sur l&apos;accueil avec leurs informations
+        ordonnées par candidat.
       </p>
 
       {candidatsPublies.length === 0 ? (
@@ -157,111 +195,92 @@ async function ListeOfficielleSection() {
           l&apos;accueil.
         </p>
       ) : (
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
-          {candidatsPublies.map((row, idx) => {
-            const nomComplet = getNomComplet(row);
-            const poste =
-              (row.poste as string | undefined) ||
-              (row.titre_offre as string | undefined) ||
-              (row.offre_titre as string | undefined) ||
-              "";
-            const entreprise =
-              (row.entreprise as string | undefined) ||
-              (row.employeur as string | undefined) ||
-              "";
-            const ville =
-              (row.ville as string | undefined) ||
-              (row.adresse as string | undefined) ||
-              (row.localite as string | undefined) ||
-              "";
-            const telephone =
-              (row.telephone as string | undefined) ||
-              (row.tel as string | undefined) ||
-              (row.phone as string | undefined) ||
-              "";
-            const email = (row.email as string | undefined) || "";
-            const reference =
-              row.reference_dossier || row.id.slice(0, 8).toUpperCase();
-            const dateStr = formatDateFr(row.created_at);
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-gray-200 bg-gray-50 text-xs uppercase text-gray-700">
+                <th className="px-4 py-3 font-bold">N°</th>
+                <th className="px-4 py-3 font-bold">Nom</th>
+                <th className="px-4 py-3 font-bold">Téléphone</th>
+                <th className="px-4 py-3 font-bold">Ville</th>
+                <th className="px-4 py-3 font-bold">Statut</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {candidatsPublies.map((row, idx) => {
+                const profil = row.candidat_id
+                  ? profilsMap.get(String(row.candidat_id))
+                  : undefined;
+                const offre = row.offre_id
+                  ? offresMap.get(String(row.offre_id))
+                  : undefined;
 
-            return (
-              <div
-                key={row.id}
-                className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5 shadow-sm"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="rounded-full bg-gray-900 px-3 py-1 text-xs font-bold text-white">
-                    N° #{row.rang ?? idx + 1}
-                  </span>
-                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-                    {formatStatutFr(row.statut)}
-                  </span>
-                </div>
+                const numero = row.rang ?? idx + 1;
 
-                <h3 className="mt-3 text-lg font-extrabold text-gray-900">
-                  {nomComplet}
-                </h3>
+                const nomCombine = [
+                  firstNonEmpty(row.nom, profil?.nom),
+                  firstNonEmpty(row.prenom, profil?.prenom),
+                ]
+                  .filter(Boolean)
+                  .join(" ");
 
-                <dl className="mt-3 space-y-1.5 text-sm text-gray-700">
-                  <div>
-                    <span className="font-semibold text-gray-900">
-                      Référence dossier :{" "}
-                    </span>
-                    <span className="font-mono font-bold text-blue-900">
-                      {reference}
-                    </span>
-                  </div>
+                const nom = firstNonEmpty(
+                  row.nom_complet,
+                  profil?.nom_complet,
+                  row.full_name,
+                  profil?.full_name,
+                  row.candidat_nom,
+                  nomCombine,
+                  "Non renseigné"
+                );
 
-                  {(poste || entreprise) && (
-                    <div>
-                      <span className="font-semibold text-gray-900">
-                        Poste / Structure :{" "}
+                const telephone = firstNonEmpty(
+                  row.telephone,
+                  row.tel,
+                  row.phone,
+                  row.numero_telephone,
+                  row.telephone_candidat,
+                  profil?.telephone,
+                  profil?.tel,
+                  profil?.phone,
+                  "Non renseigné"
+                );
+
+                const ville = firstNonEmpty(
+                  row.ville,
+                  row.localite,
+                  row.adresse,
+                  row.commune,
+                  row.province,
+                  profil?.ville,
+                  profil?.localite,
+                  profil?.adresse,
+                  offre?.ville,
+                  "Non renseignée"
+                );
+
+                const statutLibelle = formatStatutFr(row.statut);
+
+                return (
+                  <tr key={row.id} className="hover:bg-emerald-50/40">
+                    <td className="px-4 py-3.5 font-extrabold text-gray-900">
+                      {numero}
+                    </td>
+                    <td className="px-4 py-3.5 font-bold text-gray-900">
+                      {nom}
+                    </td>
+                    <td className="px-4 py-3.5 text-gray-800">{telephone}</td>
+                    <td className="px-4 py-3.5 text-gray-800">{ville}</td>
+                    <td className="px-4 py-3.5">
+                      <span className="inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                        {statutLibelle}
                       </span>
-                      <span>
-                        {[poste, entreprise].filter(Boolean).join(" — ")}
-                      </span>
-                    </div>
-                  )}
-
-                  {ville && (
-                    <div>
-                      <span className="font-semibold text-gray-900">
-                        Lieu / Ville :{" "}
-                      </span>
-                      <span>{ville}</span>
-                    </div>
-                  )}
-
-                  {telephone && (
-                    <div>
-                      <span className="font-semibold text-gray-900">
-                        Téléphone :{" "}
-                      </span>
-                      <span>{telephone}</span>
-                    </div>
-                  )}
-
-                  {email && (
-                    <div>
-                      <span className="font-semibold text-gray-900">
-                        E-mail :{" "}
-                      </span>
-                      <span>{email}</span>
-                    </div>
-                  )}
-
-                  {dateStr && (
-                    <div>
-                      <span className="font-semibold text-gray-900">
-                        Date d&apos;enregistrement :{" "}
-                      </span>
-                      <span>{dateStr}</span>
-                    </div>
-                  )}
-                </dl>
-              </div>
-            );
-          })}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </section>
