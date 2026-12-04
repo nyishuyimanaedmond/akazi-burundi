@@ -196,13 +196,14 @@ async function ListeOfficielleSection() {
         </p>
       ) : (
         <div className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[740px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-gray-200 bg-gray-50 text-xs uppercase text-gray-700">
                 <th className="px-4 py-3 font-bold">N°</th>
                 <th className="px-4 py-3 font-bold">Nom</th>
                 <th className="px-4 py-3 font-bold">Téléphone</th>
                 <th className="px-4 py-3 font-bold">Ville</th>
+                <th className="px-4 py-3 font-bold">Entreprise</th>
                 <th className="px-4 py-3 font-bold">Statut</th>
               </tr>
             </thead>
@@ -259,6 +260,13 @@ async function ListeOfficielleSection() {
                   "Non renseignée"
                 );
 
+                const entreprise = firstNonEmpty(
+                  row.entreprise,
+                  row.employeur,
+                  offre?.entreprise,
+                  "Non renseignée"
+                );
+
                 const statutLibelle = formatStatutFr(row.statut);
 
                 return (
@@ -271,6 +279,9 @@ async function ListeOfficielleSection() {
                     </td>
                     <td className="px-4 py-3.5 text-gray-800">{telephone}</td>
                     <td className="px-4 py-3.5 text-gray-800">{ville}</td>
+                    <td className="px-4 py-3.5 font-medium text-gray-800">
+                      {entreprise}
+                    </td>
                     <td className="px-4 py-3.5">
                       <span className="inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
                         {statutLibelle}
