@@ -100,7 +100,7 @@ export default function RootLayout({
                   <span className="font-semibold text-gray-800">
                     Edmond NYISHUYIMANA
                   </span>{" "}
-                  • © {new Date().getFullYear()}
+                  • © 2026
                 </p>
               </div>
             </footer>
