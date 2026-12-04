@@ -111,7 +111,7 @@ export default function AdminDashboardPage() {
         return {
           ...c,
           candidat_nom: prof?.full_name || "Candidat sans nom",
-          candidat_tel: prof?.phone || "Non renseignÃ©",
+          candidat_tel: prof?.phone || "Non renseigné",
           candidat_ville: prof?.city || offre?.ville || "Burundi",
           candidat_competences: prof?.competences || "",
           offre_titre: offre?.titre || "Offre d'emploi",
@@ -147,7 +147,7 @@ export default function AdminDashboardPage() {
     if (loginEmail.trim().toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
       setAuthLoading(false);
       setAuthError(
-        `AccÃ¨s rÃ©servÃ© exclusivement Ã  ${ADMIN_EMAIL}.`
+        `Accès réservé exclusivement Ã  ${ADMIN_EMAIL}.`
       );
       return;
     }
@@ -160,7 +160,7 @@ export default function AdminDashboardPage() {
     setAuthLoading(false);
 
     if (error) {
-      setAuthError("Connexion refusÃ©e : " + error.message);
+      setAuthError("Connexion refusée : " + error.message);
       return;
     }
 
@@ -170,7 +170,7 @@ export default function AdminDashboardPage() {
     if (signedEmail && signedEmail.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
       await loadAllCandidatures();
     } else {
-      setAuthError(`AccÃ¨s rÃ©servÃ© Ã  ${ADMIN_EMAIL}.`);
+      setAuthError(`Accès réservé Ã  ${ADMIN_EMAIL}.`);
     }
   }
 
@@ -224,8 +224,8 @@ export default function AdminDashboardPage() {
 
     setNotice(
       nextStatut === "acceptee"
-        ? `Candidature de ${item.candidat_nom} acceptÃ©e.`
-        : `Candidature de ${item.candidat_nom} marquÃ©e comme refusÃ©e.`
+        ? `Candidature de ${item.candidat_nom} acceptée.`
+        : `Candidature de ${item.candidat_nom} marquée comme refusée.`
     );
   }
 
@@ -278,7 +278,7 @@ export default function AdminDashboardPage() {
     setNotice(
       nextPublished
         ? `${item.candidat_nom} est maintenant visible dans la liste officielle sur l'accueil.`
-        : `${item.candidat_nom} a Ã©tÃ© retirÃ© de la liste officielle sur l'accueil.`
+        : `${item.candidat_nom} a été retiré de la liste officielle sur l'accueil.`
     );
   }
 
@@ -300,7 +300,7 @@ export default function AdminDashboardPage() {
     }
 
     setCandidatures((prev) => prev.filter((row) => row.id !== item.id));
-    setNotice(`La candidature de ${item.candidat_nom} a Ã©tÃ© supprimÃ©e.`);
+    setNotice(`La candidature de ${item.candidat_nom} a été supprimée.`);
   }
 
   const filteredList = useMemo(() => {
@@ -323,7 +323,7 @@ export default function AdminDashboardPage() {
     return (
       <main className="mx-auto max-w-6xl px-4 py-10">
         <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-600">
-          VÃ©rification des droits d&apos;administration...
+          Vérification des droits d&apos;administration...
         </div>
       </main>
     );
@@ -335,13 +335,13 @@ export default function AdminDashboardPage() {
         <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8 space-y-5">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
-              ACCÃˆS PRIVÃ‰ â€¢ ADMINISTRATEUR
+              ACCÃˆS PRIVÉ • ADMINISTRATEUR
             </p>
             <h1 className="mt-1 text-2xl font-extrabold text-gray-900">
               Espace Administrateur AKAZI BURUNDI
             </h1>
             <p className="mt-1 text-sm text-gray-600">
-              Cette page est rÃ©servÃ©e Ã {" "}
+              Cette page est réservée Ã {" "}
               <span className="font-semibold text-gray-800">
                 {ADMIN_EMAIL}
               </span>{" "}
@@ -351,8 +351,8 @@ export default function AdminDashboardPage() {
 
           {userEmail && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
-              ConnectÃ© avec <strong>{userEmail}</strong> â€” ce compte
-              n&apos;est pas autorisÃ© Ã  gÃ©rer les validations.
+              Connecté avec <strong>{userEmail}</strong> â€” ce compte
+              n&apos;est pas autorisé Ã  gérer les validations.
             </div>
           )}
 
@@ -404,7 +404,7 @@ export default function AdminDashboardPage() {
               href="/inscription"
               className="rounded-lg bg-emerald-600 px-3.5 py-2 font-semibold text-white hover:bg-emerald-700"
             >
-              CrÃ©er un compte
+              Créer un compte
             </Link>
             <Link
               href="/"
@@ -435,13 +435,13 @@ export default function AdminDashboardPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-blue-700">
-              ADMINISTRATION â€¢ {ADMIN_EMAIL}
+              ADMINISTRATION • {ADMIN_EMAIL}
             </p>
             <h1 className="mt-1 text-2xl font-extrabold text-gray-900 sm:text-3xl">
-              Gestion des candidatures dÃ©posÃ©es
+              Gestion des candidatures déposées
             </h1>
             <p className="mt-1 text-sm text-gray-600">
-              Consultez toutes les candidatures reÃ§ues, acceptez ou refusez les
+              Consultez toutes les candidatures reçues, acceptez ou refusez les
               dossiers, publiez les retenus sur l&apos;accueil ou supprimez une
               candidature.
             </p>
@@ -452,7 +452,7 @@ export default function AdminDashboardPage() {
               href="/inscription"
               className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
             >
-              CrÃ©er un compte
+              Créer un compte
             </Link>
             <button
               type="button"
@@ -466,7 +466,7 @@ export default function AdminDashboardPage() {
               onClick={handleSignOut}
               className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
             >
-              DÃ©connexion
+              Déconnexion
             </button>
           </div>
         </div>
@@ -474,7 +474,7 @@ export default function AdminDashboardPage() {
         <div className="grid gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
             <p className="text-xs font-semibold text-gray-500">
-              Total candidatures
+              Total des candidatures
             </p>
             <p className="mt-1 text-2xl font-extrabold text-gray-900">
               {totalCount}
@@ -487,14 +487,14 @@ export default function AdminDashboardPage() {
             </p>
           </div>
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
-            <p className="text-xs font-semibold text-emerald-800">AcceptÃ©es</p>
+            <p className="text-xs font-semibold text-emerald-800">Acceptées</p>
             <p className="mt-1 text-2xl font-extrabold text-emerald-900">
               {acceptedCount}
             </p>
           </div>
           <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4">
             <p className="text-xs font-semibold text-blue-800">
-              PubliÃ©es accueil
+              Publiées accueil
             </p>
             <p className="mt-1 text-2xl font-extrabold text-blue-900">
               {publishedCount}
@@ -507,7 +507,7 @@ export default function AdminDashboardPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Rechercher un candidat, tÃ©lÃ©phone, poste ou entreprise..."
+            placeholder="Rechercher un candidat, téléphone, poste ou entreprise..."
             className="rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 sm:col-span-2"
           />
 
@@ -518,8 +518,8 @@ export default function AdminDashboardPage() {
           >
             <option value="tous">Tous les statuts</option>
             <option value="en_attente">En attente</option>
-            <option value="acceptee">AcceptÃ©e</option>
-            <option value="refusee">RefusÃ©e</option>
+            <option value="acceptee">Acceptée</option>
+            <option value="refusee">Refusée</option>
           </select>
         </div>
       </section>
@@ -533,11 +533,11 @@ export default function AdminDashboardPage() {
       <section className="space-y-4">
         {loadingData ? (
           <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-600">
-            Chargement des candidatures dÃ©posÃ©es...
+            Chargement des candidatures déposées...
           </div>
         ) : filteredList.length === 0 ? (
           <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-600">
-            Aucune candidature trouvÃ©e pour le moment.
+            Aucune candidature trouvée pour le moment.
           </div>
         ) : (
           filteredList.map((item) => {
@@ -563,14 +563,14 @@ export default function AdminDashboardPage() {
                         }`}
                       >
                         {item.statut === "acceptee"
-                          ? "AcceptÃ©e"
+                          ? "Acceptée"
                           : item.statut === "refusee"
-                            ? "RefusÃ©e"
+                            ? "Refusée"
                             : "En attente"}
                       </span>
                       {item.publie_sur_accueil && (
                         <span className="rounded-full bg-blue-100 px-3 py-0.5 text-xs font-semibold text-blue-800">
-                          PubliÃ©e sur l&apos;accueil
+                          Publiée sur l&apos;accueil
                         </span>
                       )}
                     </div>
@@ -580,19 +580,19 @@ export default function AdminDashboardPage() {
                       <strong className="text-gray-800">
                         {item.offre_titre}
                       </strong>{" "}
-                      â€¢ Entreprise :{" "}
+                      • Entreprise :{" "}
                       <strong className="text-gray-800">
                         {item.entreprise}
                       </strong>{" "}
-                      â€¢ Ville : {item.candidat_ville}
+                      • Ville : {item.candidat_ville}
                     </p>
                     <p className="text-xs text-gray-600">
-                      TÃ©lÃ©phone :{" "}
+                      Téléphone :{" "}
                       <strong className="text-gray-800">
                         {item.candidat_tel}
                       </strong>
                       {item.created_at
-                        ? ` â€¢ DÃ©posÃ©e le ${formatDateFr(item.created_at)}`
+                        ? ` • Déposée le ${formatDateFr(item.created_at)}`
                         : ""}
                     </p>
                   </div>
