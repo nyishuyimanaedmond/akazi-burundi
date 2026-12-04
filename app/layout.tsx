@@ -32,10 +32,10 @@ export default function RootLayout({
     <html lang="fr">
       <body className="min-h-screen flex flex-col bg-slate-900 text-gray-900 antialiased">
         <div
-          className="min-h-screen flex flex-col bg-cover bg-center bg-fixed"
+          className="min-h-screen flex flex-col bg-cover bg-top bg-fixed"
           style={{ backgroundImage: "url('/edmond-bg.jpg')" }}
         >
-          <div className="min-h-screen flex flex-col bg-slate-950/65 backdrop-blur-[1px]">
+          <div className="min-h-screen flex flex-col bg-slate-950/60 backdrop-blur-[1px]">
             <PwaInstallBanner />
 
             <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur">
